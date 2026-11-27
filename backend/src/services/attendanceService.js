@@ -64,7 +64,13 @@ function openSessionStartedAt(attendance, now = new Date()) {
   if (punch?.type !== "check_in" || !punch.at) return null;
 
   const startedAt = new Date(punch.at);
-  return startedAt <= now ? startedAt : null;
+  return minutesBetween(startedAt, now) < MAX_OPEN_ATTENDANCE_MINUTES ? startedAt : null;
+}
+
+function hasStaleOpenSession(attendance, now = new Date()) {
+  const punch = latestPunch(attendance);
+  if (punch?.type !== "check_in" || !punch.at) return false;
+  return minutesBetween(punch.at, now) >= MAX_OPEN_ATTENDANCE_MINUTES;
 }
 
 function completedDurationMinutes(punches = []) {
@@ -109,12 +115,7 @@ async function expireStaleOpenAttendances(employeeId) {
   await Promise.all(
     candidates.map(async (attendance) => {
       const punch = latestPunch(attendance);
-      const policy = resetPolicy(attendance.employee, companyHours);
-      const deadline = punch?.at ? resetDeadline(punch.at, policy) : null;
-      if (punch?.type !== "check_in" || !deadline || now < deadline) return;
-
-      const resetDescription = policy.mode === "at_time" ? `at ${policy.time} daily` : `after ${policy.hours} hours`;
-      const staleNote = `Automatically reset ${resetDescription} because checkout was not completed for check-in at ${new Date(punch.at).toISOString()}.`;
+      const staleNote = `Marked absent because checkout was not completed within 24 hours for check-in at ${new Date(punch.at).toISOString()}.`;
       const alreadyMarked = attendance.auditTrail.some((entry) => entry.action === "auto_absent" && entry.note === staleNote);
       if (alreadyMarked) return;
 
@@ -138,11 +139,7 @@ export async function resetExpiredAttendances() {
 
 async function findOpenAttendance(employeeId) {
   const now = new Date();
-  const settings = await getCompanySettings();
-  const employee = await Employee.findById(employeeId).select("attendanceResetMode attendanceResetHours attendanceResetTime").lean();
-  const policy = resetPolicy(employee, Number(settings.attendancePolicy?.resetOpenCheckInHours) || 24);
-  const maxLookbackMs = (policy.mode === "at_time" ? 25 : policy.hours) * 60 * 60 * 1000;
-  const cutoff = new Date(now.getTime() - maxLookbackMs);
+  const cutoff = new Date(now.getTime() - MAX_OPEN_ATTENDANCE_MINUTES * 60 * 1000);
   const candidates = await Attendance.find({
     employee: employeeId,
     date: { $gte: startOfLocalDay(cutoff) },
@@ -155,6 +152,18 @@ async function findOpenAttendance(employeeId) {
     if (punch?.type !== "check_in" || !punch.at) return false;
     return now < resetDeadline(punch.at, policy) && openSessionStartedAt(attendance, now);
   }) || null;
+}
+
+async function findResumableAttendance(employeeId, now = new Date()) {
+  const cutoff = new Date(now.getTime() - MAX_OPEN_ATTENDANCE_MINUTES * 60 * 1000);
+  const candidates = await Attendance.find({
+    employee: employeeId,
+    date: { $gte: startOfLocalDay(cutoff) },
+    status: { $ne: "absent" },
+    "punches.type": "check_out",
+  }).sort({ checkOutAt: -1, checkInAt: -1 });
+
+  return candidates.find((attendance) => canResumeAttendance(attendance, now)) || null;
 }
 
 function attendanceFilters({ query, user }) {
@@ -194,7 +203,7 @@ export async function getTodayAttendance(user) {
       resetAt: resetDeadline(latestPunch(openAttendance).at, policy).toISOString(),
     };
   }
-  const attendance = await Attendance.findOne({
+  return Attendance.findOne({
     employee: employee._id,
     date: startOfLocalDay(),
   });
@@ -204,13 +213,14 @@ export async function getTodayAttendance(user) {
 export async function checkIn(user, location) {
   const employee = await ensureEmployeeForUser(user);
   await expireStaleOpenAttendances(employee._id);
-  const openAttendance = await findOpenAttendance(employee._id);
+  const now = new Date();
+  const openAttendance = await findOpenAttendance(employee._id, now);
   assertOrThrow(!openAttendance, 409, "You already have an active check-in. Please check out first.");
 
-  const date = startOfLocalDay();
-  const existing = await Attendance.findOne({ employee: employee._id, date });
+  const date = startOfLocalDay(now);
+  const resumableAttendance = await findResumableAttendance(employee._id, now);
+  const existing = resumableAttendance || (await Attendance.findOne({ employee: employee._id, date }));
 
-  const now = new Date();
   const attendance =
     existing ||
     new Attendance({
@@ -226,12 +236,7 @@ export async function checkIn(user, location) {
       auditTrail: [],
     });
 
-  const firstCheckIn = attendance.punches.find((punch) => punch.type === "check_in");
-  if (firstCheckIn?.at) {
-    attendance.checkInAt = firstCheckIn.at;
-  } else if (!attendance.checkInAt) {
-    attendance.checkInAt = now;
-  }
+  attendance.checkInAt ||= now;
   attendance.checkOutAt = null;
   attendance.status = "present";
   attendance.punches.push({ type: "check_in", at: now, location });
@@ -247,10 +252,12 @@ export async function checkIn(user, location) {
 export async function checkOut(user, location) {
   const employee = await ensureEmployeeForUser(user);
   await expireStaleOpenAttendances(employee._id);
-  const attendance = await findOpenAttendance(employee._id);
-  assertOrThrow(attendance && openSessionStartedAt(attendance), 409, "Check-in is required before check-out");
-
   const now = new Date();
+  const attendance = await findOpenAttendance(employee._id, now);
+  assertOrThrow(attendance && openSessionStartedAt(attendance, now), 409, "Check-in is required before check-out");
+
+  attendance.punches ||= [];
+  attendance.auditTrail ||= [];
   attendance.punches.push({ type: "check_out", at: now, location });
   attendance.checkOutAt = now;
   applyCheckoutSummary(attendance);
