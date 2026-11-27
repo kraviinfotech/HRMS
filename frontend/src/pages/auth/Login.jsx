@@ -46,10 +46,10 @@ export default function Login() {
       title="Sign in"
       footer={
         <div className="flex justify-between">
-          <Link className="text-brand-700 dark:text-brand-100" to="/forgot-password">
+          <Link className="page-accent-link" to="/forgot-password">
             Forgot password
           </Link>
-          <Link className="text-brand-700 dark:text-brand-100" to="/activate">
+          <Link className="page-accent-link" to="/activate">
             Activate account
           </Link>
         </div>

@@ -58,7 +58,7 @@ export async function createSession(user, req) {
 }
 
 export async function loginUser({ email, password, req }) {
-  const user = await User.findOne({ email: email.toLowerCase() }).populate("employee");
+  const user = await User.findOne({ email: email.toLowerCase() }).populate({ path: "employee", populate: { path: "shift" } });
   assertOrThrow(user, 401, "Invalid email or password");
   assertOrThrow(user.status === "active", 403, "Account is not active");
 
@@ -148,7 +148,7 @@ export async function verifyOtp({ email, purpose, code }) {
 }
 
 export async function activateAccount({ email, otp, password }) {
-  const user = await User.findOne({ email: email.toLowerCase() }).populate("employee");
+  const user = await User.findOne({ email: email.toLowerCase() }).populate({ path: "employee", populate: { path: "shift" } });
   assertOrThrow(user, 404, "Invitation not found");
   assertOrThrow(user.status === "invited", 409, "Account is not awaiting activation");
 

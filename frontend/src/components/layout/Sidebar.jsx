@@ -8,14 +8,13 @@ import {
   FileText,
   Gauge,
   Gift,
-  HelpCircle,
   Landmark,
   LayoutDashboard,
-  ListTodo,
   Megaphone,
   ScrollText,
   Settings,
-  ShieldCheck,
+  Timer,
+  Wallet,
   UserRound,
   Users,
 } from "lucide-react";
@@ -25,16 +24,15 @@ const adminItems = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/employees", label: "Employees", icon: Users },
   { to: "/admin/attendance", label: "Attendance", icon: ClipboardCheck },
+  { to: "/admin/shifts", label: "Shifts", icon: Timer },
   { to: "/admin/timesheets", label: "Timesheets", icon: CalendarDays },
   { to: "/admin/leaves", label: "Leaves", icon: Briefcase },
   { to: "/admin/announcements", label: "Announcements", icon: Megaphone },
+  { to: "/admin/notifications", label: "Notifications", icon: Bell },
   { to: "/admin/birthdays", label: "Birthdays", icon: Gift },
   { to: "/admin/reports", label: "Reports", icon: Gauge },
-  { to: "/admin/audit-logs", label: "Audit Logs", icon: ShieldCheck },
   { to: "/admin/holidays", label: "Holidays", icon: CalendarDays },
-  { to: "/admin/tasks", label: "Tasks", icon: ListTodo },
-  { to: "/admin/payroll", label: "Payroll", icon: Landmark },
-  { to: "/admin/tickets", label: "Tickets", icon: HelpCircle },
+  { to: "/admin/salary", label: "Salary", icon: Wallet },
   { to: "/admin/joining-letters", label: "Letters", icon: FileText },
   { to: "/admin/documents", label: "Documents", icon: FileArchive },
   { to: "/admin/settings", label: "Settings", icon: Settings },
@@ -46,15 +44,10 @@ const employeeItems = [
   { to: "/employee/profile", label: "Profile", icon: UserRound },
   { to: "/employee/attendance", label: "Attendance", icon: ClipboardCheck },
   { to: "/employee/timesheets", label: "Timesheets", icon: CalendarDays },
-  { to: "/employee/tasks", label: "Tasks", icon: ListTodo },
   { to: "/employee/leave", label: "Leave", icon: Briefcase },
   { to: "/employee/salary", label: "Salary", icon: Landmark },
-  { to: "/employee/tickets", label: "Tickets", icon: HelpCircle },
-  { to: "/employee/announcements", label: "Announcements", icon: Megaphone },
   { to: "/employee/notifications", label: "Notifications", icon: Bell },
-  { to: "/employee/birthday-calendar", label: "Birthdays", icon: Gift },
   { to: "/employee/documents", label: "Documents", icon: ScrollText },
-  { to: "/employee/account-settings", label: "Account", icon: Settings },
 ];
 
 export function Sidebar({ role, open, onClose }) {
@@ -63,17 +56,19 @@ export function Sidebar({ role, open, onClose }) {
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-30 w-72 border-r border-slate-200 bg-white transition-transform dark:border-slate-800 dark:bg-slate-950 lg:static lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-30 w-[min(18rem,88vw)] border-r border-slate-800/80 bg-[#111a2e] text-white shadow-2xl shadow-slate-950/10 transition-transform duration-200 lg:static lg:w-72 lg:translate-x-0 ${
         open ? "translate-x-0" : "-translate-x-full"
       }`}
     >
-      <div className="flex h-16 items-center border-b border-slate-200 px-5 dark:border-slate-800">
-        <div>
-          <p className="text-lg font-bold text-brand-700 dark:text-brand-100">Kravi Infotech</p>
-          <p className="text-xs uppercase tracking-wide text-slate-500">{appName}</p>
+      <div className="flex h-[76px] items-center gap-3 border-b border-white/[0.08] px-5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-700 text-sm font-extrabold text-white shadow-lg shadow-slate-950/30">K</div>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold tracking-wide text-white">Kravi Infotech</p>
+          <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">{appName}</p>
         </div>
       </div>
-      <nav className="h-[calc(100vh-4rem)] overflow-y-auto p-3">
+      <div className="px-5 pb-1 pt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Workspace</div>
+      <nav className="h-[calc(100vh-8.3rem)] overflow-y-auto px-3 pb-5 pt-2">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -83,15 +78,19 @@ export function Sidebar({ role, open, onClose }) {
               end={item.end}
               onClick={onClose}
               className={({ isActive }) =>
-                `mb-1 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition ${
+                  `relative mb-1 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-base font-semibold transition duration-150 ${
                   isActive
-                    ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-100"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-900"
+                    ? "page-nav-active text-white shadow-inner shadow-white/[0.025] before:absolute before:bottom-2 before:left-0 before:top-2 before:w-[3px] before:rounded-r-full"
+                    : "text-white/85 hover:bg-white/[0.08] hover:text-white"
                 }`
               }
             >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span>{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  <Icon className={`h-[18px] w-[18px] shrink-0 ${isActive ? "page-accent-text" : "text-white/65"}`} />
+                  <span>{item.label}</span>
+                </>
+              )}
             </NavLink>
           );
         })}

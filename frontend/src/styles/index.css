@@ -4,31 +4,52 @@
 
 @theme {
   --font-sans: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-300: #93c5fd;
-  --color-brand-500: #2563eb;
-  --color-brand-600: #1d4ed8;
-  --color-brand-700: #1e40af;
+  --color-brand-50: #e8f7f5;
+  --color-brand-100: #c7ebe6;
+  --color-brand-300: #6bc5bb;
+  --color-brand-500: #22988f;
+  --color-brand-600: #137d78;
+  --color-brand-700: #0d6661;
+  --color-brand-800: #0b514d;
 }
 
 :root {
+  --page-accent: #137d78;
+  --page-accent-hover: #0d6661;
+  --page-accent-end: #42aaa0;
+  --page-accent-soft: #e8f7f5;
+  --page-accent-border: #bde6e2;
+  --page-accent-text: #137d78;
   color-scheme: light;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #f8fafc;
-  color: #0f172a;
+  background: #f4f7fb;
+  color: #172033;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .dark {
   color-scheme: dark;
-  background: #0f172a;
+  background: #0b1220;
   color: #e2e8f0;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: #f4f7fb;
+}
+
+.dark body {
+  background: #0b1220;
 }
 
 button,
@@ -38,6 +59,150 @@ textarea {
   font: inherit;
 }
 
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: #c7ebe6;
+  color: #123f3c;
+}
+
 .focus-ring {
   @apply focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900;
+}
+
+.page-primary-button {
+  background-color: var(--page-accent);
+}
+
+.page-primary-button:hover {
+  background-color: var(--page-accent-hover);
+}
+
+.page-primary-button:disabled {
+  background-color: color-mix(in srgb, var(--page-accent) 50%, white);
+}
+
+.page-accent-checkbox {
+  accent-color: var(--page-accent);
+}
+
+.page-focus-control:focus {
+  --tw-ring-color: var(--page-accent);
+  border-color: var(--page-accent);
+}
+
+.page-theme .focus-ring:focus {
+  --tw-ring-color: var(--page-accent);
+}
+
+.page-accent-text,
+.page-accent-icon {
+  color: var(--page-accent-text);
+}
+
+.page-accent-strong-text {
+  color: var(--page-accent-hover);
+}
+
+.page-accent-soft {
+  background-color: var(--page-accent-soft);
+}
+
+.page-accent-border {
+  border-color: var(--page-accent-border);
+}
+
+.page-accent-row:hover {
+  background-color: color-mix(in srgb, var(--page-accent-soft) 65%, white);
+}
+
+.page-accent-card:hover {
+  border-color: var(--page-accent-border);
+}
+
+.page-accent-link {
+  color: var(--page-accent-text);
+}
+
+.page-accent-link:hover {
+  color: var(--page-accent-hover);
+}
+
+.page-hero {
+  background: linear-gradient(115deg, var(--page-accent-hover), var(--page-accent), var(--page-accent-end));
+}
+
+.page-theme .page-nav-active {
+  background-color: color-mix(in srgb, var(--page-accent) 19%, transparent);
+}
+
+.page-theme .page-nav-active::before {
+  background-color: var(--page-accent);
+}
+
+.page-theme > div > div > main {
+  position: relative;
+}
+
+.page-theme > div > div > main::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--page-accent-hover), var(--page-accent), var(--page-accent-end));
+  content: "";
+}
+
+.dark .page-primary-button:disabled {
+  background-color: color-mix(in srgb, var(--page-accent) 45%, #475569);
+}
+
+.dark .page-accent-text,
+.dark .page-accent-icon,
+.dark .page-accent-strong-text {
+  color: color-mix(in srgb, var(--page-accent) 55%, white);
+}
+
+.dark .page-accent-soft {
+  background-color: color-mix(in srgb, var(--page-accent) 15%, #0f172a);
+}
+
+.dark .page-accent-border {
+  border-color: color-mix(in srgb, var(--page-accent) 42%, #334155);
+}
+
+.dark .page-accent-row:hover {
+  background-color: color-mix(in srgb, var(--page-accent) 12%, #0f172a);
+}
+
+.dark .page-accent-card:hover {
+  border-color: color-mix(in srgb, var(--page-accent) 42%, #334155);
+}
+
+.dark .page-accent-link {
+  color: color-mix(in srgb, var(--page-accent) 60%, white);
+}
+
+main h1 {
+  letter-spacing: -0.035em;
+}
+
+main a:not([class*="text-"]) {
+  color: var(--page-accent-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main > * {
+    animation: page-enter 220ms ease-out both;
+  }
+
+  @keyframes page-enter {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }

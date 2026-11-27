@@ -31,6 +31,8 @@ const attendanceSchema = new mongoose.Schema(
       index: true,
     },
     shift: { type: mongoose.Schema.Types.ObjectId, ref: "Shift" },
+    shiftName: String,
+    shiftGraceMinutes: { type: Number, default: 0 },
     checkInAt: Date,
     checkOutAt: Date,
     durationMinutes: { type: Number, default: 0 },

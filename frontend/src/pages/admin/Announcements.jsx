@@ -4,7 +4,6 @@ import { formatDate } from "../../utils/format.js";
 
 const fields = [
   { name: "title", label: "Title", required: true },
-  { name: "audience", label: "Audience", type: "select", options: ["all", "admins", "employees"].map((value) => ({ value, label: value })) },
   { name: "publishAt", label: "Publish at", type: "date" },
   { name: "expiresAt", label: "Expires at", type: "date" },
   { name: "body", label: "Message", type: "textarea", required: true },
@@ -19,7 +18,6 @@ export default function Announcements() {
       fields={fields}
       columns={[
         { key: "title", label: "Title" },
-        { key: "audience", label: "Audience" },
         { key: "publishAt", label: "Publish", render: (row) => formatDate(row.publishAt) },
         { key: "expiresAt", label: "Expires", render: (row) => formatDate(row.expiresAt) },
       ]}

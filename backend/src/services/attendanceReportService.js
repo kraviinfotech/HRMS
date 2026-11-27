@@ -1,45 +1,43 @@
 import { minutesBetween } from "../utils/dates.js";
+import { calculateOvertimeMinutes } from "../utils/attendanceCalculations.js";
+import PDFDocument from "pdfkit";
 
 const REPORT_TIME_ZONE = "Asia/Kolkata";
 
-export const ATTENDANCE_REPORT_COLUMNS = [
+// Excel includes the Admin > Attendance columns plus the location source for both punches.
+// The PDF retains the compact Admin > Attendance columns; Actions are never exported.
+const PDF_REPORT_COLUMNS = [
   { key: "date", label: "Date" },
-  { key: "employeeId", label: "Employee Id" },
-  { key: "employeeName", label: "Employee Name" },
-  { key: "email", label: "Email ID" },
-  { key: "checkIn", label: "Check-in" },
-  { key: "checkInSource", label: "Check-in Source" },
-  { key: "checkOut", label: "Check-out" },
-  { key: "checkOutSource", label: "Check-out Source" },
-  { key: "earlyEntry", label: "Early Entry" },
-  { key: "lateEntry", label: "Late Entry" },
-  { key: "earlyExit", label: "Early Exit" },
-  { key: "lateExit", label: "Late Exit" },
-  { key: "checkInLocation", label: "Check-in Location" },
-  { key: "checkOutLocation", label: "Check-out Location" },
-  { key: "totalHours", label: "Total Hours" },
-  { key: "payableHours", label: "Payable Hours" },
+  { key: "employeeId", label: "Employee ID" },
+  { key: "employeeName", label: "Employee" },
   { key: "status", label: "Status" },
-  { key: "officeInHours", label: "Office In Hours" },
-  { key: "remoteInHours", label: "Remote In Hours" },
-  { key: "officeRemote", label: "Office In/Remote In" },
-  { key: "coreExpected", label: "Core Hours Expected" },
-  { key: "coreWorked", label: "Core Hours Worked" },
-  { key: "coreDeviation", label: "Core Hours Deviation" },
-  { key: "shifts", label: "Shift(s)" },
-  { key: "shiftAllowance", label: "Shift Allowance" },
-  { key: "totalShiftAllowance", label: "Total Shift Allowance" },
-  { key: "timeZone", label: "Time zone" },
+  { key: "shift", label: "Shift" },
+  { key: "checkIn", label: "In Time" },
+  { key: "checkOut", label: "Out Time" },
+  { key: "lateBy", label: "Late By" },
+  { key: "earlyBy", label: "Early By" },
+  { key: "totalOvertime", label: "Total OT" },
+  { key: "duration", label: "Duration" },
+  { key: "totalDuration", label: "T Duration" },
+  { key: "correction", label: "Correction" },
 ];
 
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
+export const ATTENDANCE_REPORT_COLUMNS = [
+  ...PDF_REPORT_COLUMNS.slice(0, 6),
+  { key: "checkInLocationSource", label: "Location Source (In)" },
+  ...PDF_REPORT_COLUMNS.slice(6, 7),
+  { key: "checkOutLocationSource", label: "Location Source (Out)" },
+  ...PDF_REPORT_COLUMNS.slice(7),
+];
+
+const dateFormatter = new Intl.DateTimeFormat("en-IN", {
   day: "2-digit",
   month: "short",
   year: "numeric",
   timeZone: REPORT_TIME_ZONE,
 });
 
-const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+const timeFormatter = new Intl.DateTimeFormat("en-IN", {
   hour: "2-digit",
   hourCycle: "h23",
   minute: "2-digit",
@@ -55,9 +53,15 @@ function escapeXml(value) {
     .replaceAll("'", "&apos;");
 }
 
+function humanize(value) {
+  return String(value || "-")
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function formatReportDate(value) {
   if (!value) return "-";
-  return dateFormatter.format(new Date(value)).replaceAll(" ", "-");
+  return dateFormatter.format(new Date(value));
 }
 
 function formatReportTime(value) {
@@ -66,20 +70,8 @@ function formatReportTime(value) {
 }
 
 function formatDuration(minutes) {
-  if (!Number.isFinite(Number(minutes))) return "-";
-  const total = Math.max(Math.round(Number(minutes)), 0);
+  const total = Math.max(Math.round(Number(minutes) || 0), 0);
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-}
-
-function formatDelta(minutes) {
-  const value = Math.round(Number(minutes || 0));
-  return value > 0 ? formatDuration(value) : "-";
-}
-
-function formatSignedDuration(minutes) {
-  const value = Math.round(Number(minutes || 0));
-  if (value === 0) return "00:00";
-  return `${value > 0 ? "+" : "-"}${formatDuration(Math.abs(value))}`;
 }
 
 function timeOnDate(date, time) {
@@ -96,82 +88,68 @@ function shiftWindow(attendance) {
   return { start, end, expectedMinutes: minutesBetween(start, end) };
 }
 
-function firstPunch(attendance, type) {
-  return (attendance.punches || []).find((punch) => punch.type === type);
+function latestPunch(attendance) {
+  const punches = attendance.punches || [];
+  return punches[punches.length - 1] || null;
 }
 
-function lastPunch(attendance, type) {
-  return [...(attendance.punches || [])].reverse().find((punch) => punch.type === type);
+function firstPunchOfType(attendance, type) {
+  return (attendance.punches || []).find((punch) => punch.type === type) || null;
 }
 
-function locationValue(punch) {
-  const location = punch?.location;
-  if (!location) return "-";
-
-  const latitude = Number(location.latitude);
-  const longitude = Number(location.longitude);
-  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-    return `https://www.google.com/maps?q=${latitude},${longitude}`;
+function lastPunchOfType(attendance, type) {
+  const punches = attendance.punches || [];
+  for (let index = punches.length - 1; index >= 0; index -= 1) {
+    if (punches[index].type === type) return punches[index];
   }
-
-  return location.label || "-";
+  return null;
 }
 
-function statusLabel(status) {
-  const labels = {
-    absent: "Absent",
-    half_day: "0.5 day Present, 0.5 day Absent",
-    late: "Late",
-    missing_checkout: "Missing Checkout",
-    on_leave: "On Leave",
-    present: "Present",
-  };
-  return labels[status] || String(status || "-").replaceAll("_", " ");
+function calculateLateBy(checkInAt, shiftStart) {
+  return checkInAt && checkInAt > shiftStart ? minutesBetween(shiftStart, checkInAt) : 0;
+}
+
+function calculateEarlyBy(checkOutAt, shiftEnd) {
+  return checkOutAt && checkOutAt < shiftEnd ? minutesBetween(checkOutAt, shiftEnd) : 0;
 }
 
 export function buildAttendanceReportRows(attendances) {
   return attendances.map((attendance) => {
     const employee = attendance.employee || {};
-    const checkInPunch = firstPunch(attendance, "check_in");
-    const checkOutPunch = lastPunch(attendance, "check_out");
     const checkInAt = attendance.checkInAt ? new Date(attendance.checkInAt) : null;
     const checkOutAt = attendance.checkOutAt ? new Date(attendance.checkOutAt) : null;
     const { start, end, expectedMinutes } = shiftWindow(attendance);
-    const totalMinutes = Number(attendance.durationMinutes || 0);
-
-    const earlyEntry = checkInAt && checkInAt < start ? minutesBetween(checkInAt, start) : 0;
-    const lateEntry = checkInAt && checkInAt > start ? minutesBetween(start, checkInAt) : 0;
-    const earlyExit = checkOutAt && checkOutAt < end ? minutesBetween(checkOutAt, end) : 0;
-    const lateExit = checkOutAt && checkOutAt > end ? minutesBetween(end, checkOutAt) : 0;
+    const lateByMinutes = calculateLateBy(checkInAt, start);
+    const earlyByMinutes = calculateEarlyBy(checkOutAt, end);
+    const overtimeMinutes = calculateOvertimeMinutes(attendance, end);
+    const firstCheckInPunch = firstPunchOfType(attendance, "check_in");
+    const lastCheckOutPunch = lastPunchOfType(attendance, "check_out");
+    const latest = latestPunch(attendance);
+    const runningMinutes = latest?.type === "check_in" && !["absent", "missing_checkout"].includes(attendance.status)
+      ? minutesBetween(latest.at, new Date())
+      : 0;
+    const status = ["absent", "missing_checkout", "on_leave", "half_day"].includes(attendance.status)
+      ? attendance.status
+      : checkInAt && lateByMinutes > Number(attendance.shiftGraceMinutes ?? attendance.shift?.graceMinutes ?? 0)
+        ? "late"
+        : attendance.status;
 
     return {
       date: formatReportDate(attendance.date),
       employeeId: employee.employeeCode || "-",
       employeeName: `${employee.firstName || ""} ${employee.lastName || ""}`.trim() || "-",
-      email: employee.email || "-",
+      status: humanize(status),
+      shift: attendance.shiftName || attendance.shift?.name || `${attendance.shiftStartTime || "09:00"} - ${attendance.shiftEndTime || "18:00"}`,
       checkIn: formatReportTime(attendance.checkInAt),
-      checkInSource: checkInPunch ? "Web" : "-",
+      checkInLocationSource: firstCheckInPunch?.location?.label || "-",
       checkOut: formatReportTime(attendance.checkOutAt),
-      checkOutSource: checkOutPunch ? "Web" : "-",
-      earlyEntry: formatDelta(earlyEntry),
-      lateEntry: formatDelta(lateEntry),
-      earlyExit: formatDelta(earlyExit),
-      lateExit: formatDelta(lateExit),
-      checkInLocation: locationValue(checkInPunch),
-      checkOutLocation: locationValue(checkOutPunch),
-      totalHours: formatDuration(totalMinutes),
-      payableHours: formatDuration(totalMinutes),
-      status: statusLabel(attendance.status),
-      officeInHours: "-",
-      remoteInHours: totalMinutes > 0 ? formatDuration(totalMinutes) : "-",
-      officeRemote: totalMinutes > 0 ? "Remote In" : "-",
-      coreExpected: formatDuration(expectedMinutes),
-      coreWorked: formatDuration(totalMinutes),
-      coreDeviation: formatSignedDuration(totalMinutes - expectedMinutes),
-      shifts: `${attendance.shiftStartTime || "09:00"} - ${attendance.shiftEndTime || "18:00"}`,
-      shiftAllowance: "-",
-      totalShiftAllowance: "-",
-      timeZone: REPORT_TIME_ZONE,
+      checkOutLocationSource: lastCheckOutPunch?.location?.label || "-",
+      lateBy: formatDuration(lateByMinutes),
+      earlyBy: formatDuration(earlyByMinutes),
+      totalOvertime: formatDuration(overtimeMinutes),
+      duration: formatDuration(Number(attendance.durationMinutes || 0) + runningMinutes),
+      totalDuration: formatDuration(expectedMinutes),
+      correction: humanize(attendance.correctionRequest?.status || "none"),
     };
   });
 }
@@ -197,8 +175,8 @@ export function buildAttendanceReportWorkbook(rows) {
   xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
   <Styles>
     <Style ss:ID="Header">
-      <Font ss:Bold="1"/>
-      <Interior ss:Color="#D9EAF7" ss:Pattern="Solid"/>
+      <Font ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#1D4ED8" ss:Pattern="Solid"/>
     </Style>
   </Styles>
   <Worksheet ss:Name="Attendance Report">
@@ -208,4 +186,66 @@ export function buildAttendanceReportWorkbook(rows) {
     </Table>
   </Worksheet>
 </Workbook>`;
+}
+
+export function buildAttendanceReportPdf(rows) {
+  return new Promise((resolve, reject) => {
+    const document = new PDFDocument({ size: "A3", layout: "landscape", margin: 28, info: { Title: "Attendance Report" } });
+    const chunks = [];
+    document.on("data", (chunk) => chunks.push(chunk));
+    document.on("end", () => resolve(Buffer.concat(chunks)));
+    document.on("error", reject);
+
+    const margin = 28;
+    const pageWidth = document.page.width;
+    const pageBottom = document.page.height - margin;
+    const columnWeights = [8, 9, 14, 8, 12, 7, 7, 7, 7, 7, 8, 8, 9];
+    const totalWeight = columnWeights.reduce((sum, weight) => sum + weight, 0);
+    const availableWidth = pageWidth - margin * 2;
+    const columnWidths = columnWeights.map((weight) => (availableWidth * weight) / totalWeight);
+    const headerHeight = 28;
+
+    document.font("Helvetica-Bold").fontSize(16).fillColor("#172033").text("Attendance Report", margin, margin);
+    document.font("Helvetica").fontSize(8).fillColor("#64748b")
+      .text(`${rows.length} records · Generated ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: REPORT_TIME_ZONE }).format(new Date())}`, margin, margin + 24);
+
+    const drawHeader = (top) => {
+      document.save().fillColor("#137d78").rect(margin, top, availableWidth, headerHeight).fill().restore();
+      let x = margin;
+      PDF_REPORT_COLUMNS.forEach((column, index) => {
+        const width = columnWidths[index];
+        document.font("Helvetica-Bold").fontSize(7).fillColor("#ffffff")
+          .text(column.label, x + 3, top + 8, { width: width - 6, height: headerHeight - 10, align: "center", lineBreak: false, ellipsis: true });
+        x += width;
+      });
+      return top + headerHeight;
+    };
+
+    let y = drawHeader(margin + 43);
+    rows.forEach((row, rowIndex) => {
+      const rowHeight = 25;
+      if (y + rowHeight > pageBottom) {
+        document.addPage();
+        y = drawHeader(margin);
+      }
+
+      document.save()
+        .fillColor(rowIndex % 2 === 0 ? "#f1f7f8" : "#ffffff")
+        .rect(margin, y, availableWidth, rowHeight)
+        .fill()
+        .restore();
+
+      let x = margin;
+      PDF_REPORT_COLUMNS.forEach((column, index) => {
+        const width = columnWidths[index];
+        document.save().strokeColor("#dce6e8").lineWidth(0.35).rect(x, y, width, rowHeight).stroke().restore();
+        document.font("Helvetica").fontSize(7).fillColor("#334155")
+          .text(String(row[column.key] ?? "-"), x + 4, y + 8, { width: width - 8, height: rowHeight - 10, lineBreak: false, ellipsis: true });
+        x += width;
+      });
+      y += rowHeight;
+    });
+
+    document.end();
+  });
 }

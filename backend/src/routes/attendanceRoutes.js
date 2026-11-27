@@ -13,6 +13,7 @@ export const attendanceRoutes = Router();
 
 attendanceRoutes.get("/", requireAuth, validate(attendanceListSchema), attendance.index);
 attendanceRoutes.get("/export", requireAuth, requireRole("admin"), validate(attendanceListSchema), attendance.exportReport);
+attendanceRoutes.get("/export/pdf", requireAuth, requireRole("admin"), validate(attendanceListSchema), attendance.exportPdfReport);
 attendanceRoutes.get("/today", requireAuth, requireRole("employee"), attendance.today);
 attendanceRoutes.post("/check-in", requireAuth, requireRole("employee"), validate(attendancePunchSchema), attendance.punchIn);
 attendanceRoutes.post("/check-out", requireAuth, requireRole("employee"), validate(attendancePunchSchema), attendance.punchOut);

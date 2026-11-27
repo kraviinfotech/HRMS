@@ -19,7 +19,7 @@ export default function Reports() {
   if (error) return <div className="text-sm text-red-600">{error}</div>;
   if (!data) return <Spinner />;
 
-  const counts = ["employees", "attendance", "tasks", "timesheets", "leaves", "tickets"].map((key) => ({
+  const counts = ["employees", "attendance", "timesheets", "leaves"].map((key) => ({
     name: humanize(key),
     value: data[key],
   }));

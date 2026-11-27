@@ -19,16 +19,17 @@ export default function EmployeeTimesheets() {
 
   async function save(event) {
     event.preventDefault();
+    const formElement = event.currentTarget;
     setSaving(true);
     setFormError("");
     try {
-      const form = new FormData(event.currentTarget);
+      const form = new FormData(formElement);
       await api.post("/timesheets", {
         date: form.get("date"),
         entries: [{ description: form.get("description"), minutes: Number(form.get("minutes")) }],
       });
       toast.success("Timesheet saved");
-      event.currentTarget.reset();
+      formElement.reset();
       reload();
     } catch (requestError) {
       setFormError(apiErrorMessage(requestError));

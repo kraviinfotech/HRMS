@@ -22,7 +22,7 @@ export async function attachSession(req, _res, next) {
       return next();
     }
 
-    const user = await User.findById(session.user).populate("employee");
+    const user = await User.findById(session.user).populate({ path: "employee", populate: { path: "shift" } });
     if (!user || user.status !== "active") {
       return next();
     }

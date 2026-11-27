@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Download, X } from "lucide-react";
+import { Check, Download, FileText, X } from "lucide-react";
 import { api } from "../../api/client.js";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
 import { Badge } from "../../components/ui/Badge.jsx";
@@ -11,13 +11,43 @@ import { Select } from "../../components/ui/Select.jsx";
 import { useAsyncAction } from "../../hooks/useAsyncAction.js";
 import { useResource } from "../../hooks/useResource.js";
 import { downloadFromApi } from "../../utils/download.js";
-import { formatDate, formatDateTime, humanize, minutesToHours } from "../../utils/format.js";
+import { formatDate, humanize } from "../../utils/format.js";
+import { attendanceMetrics, attendanceTime } from "../../utils/attendance.js";
 
 const ACTIVE_STATUSES = ["present", "absent", "late", "half_day", "on_leave", "missing_checkout"];
+
+function dateInputValue(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function currentPeriodRange(period) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const start = new Date(today);
+  const end = new Date(today);
+
+  if (period === "week") {
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    end.setTime(start.getTime());
+    end.setDate(end.getDate() + 6);
+  } else if (period === "month") {
+    start.setDate(1);
+    end.setMonth(end.getMonth() + 1, 0);
+  } else if (period === "year") {
+    start.setMonth(0, 1);
+    end.setMonth(11, 31);
+  }
+
+  return { from: dateInputValue(start), to: dateInputValue(end) };
+}
 
 export default function Attendance() {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({});
+  const [period, setPeriod] = useState("all");
   const [confirm, setConfirm] = useState(null);
   const { loading: actionLoading, run } = useAsyncAction();
   const params = useMemo(() => ({ page, ...filters }), [page, filters]);
@@ -39,19 +69,24 @@ export default function Attendance() {
       { key: "date", label: "Date", render: (row) => formatDate(row.date) },
       { key: "employeeCode", label: "Employee ID", render: (row) => row.employee?.employeeCode || "-" },
       { key: "employee", label: "Employee", render: (row) => (row.employee ? `${row.employee.firstName} ${row.employee.lastName}` : "-") },
-      { key: "status", label: "Status", render: (row) => <Badge value={row.status} /> },
-      { key: "shift", label: "Shift", render: (row) => `${row.shiftStartTime || "-"} - ${row.shiftEndTime || "-"}` },
-      { key: "checkInAt", label: "Check in", render: (row) => formatDateTime(row.checkInAt) },
-      { key: "checkOutAt", label: "Check out", render: (row) => formatDateTime(row.checkOutAt) },
-      { key: "durationMinutes", label: "Duration", render: (row) => minutesToHours(row.durationMinutes) },
+      { key: "status", label: "Status", render: (row) => <Badge value={attendanceMetrics(row).status} /> },
+      { key: "shift", label: "Shift", render: (row) => attendanceMetrics(row).shift },
+      { key: "checkInAt", label: "In Time", render: (row) => attendanceTime(row.checkInAt) },
+      { key: "checkOutAt", label: "Out Time", render: (row) => attendanceTime(row.checkOutAt) },
+      { key: "lateBy", label: "Late By", render: (row) => attendanceMetrics(row).lateBy },
+      { key: "earlyBy", label: "Early By", render: (row) => attendanceMetrics(row).earlyBy },
+      { key: "overtime", label: "Total OT", render: (row) => attendanceMetrics(row).overtime },
+      { key: "durationMinutes", label: "Duration", render: (row) => attendanceMetrics(row).duration },
+      { key: "totalDuration", label: "T Duration", render: (row) => attendanceMetrics(row).totalDuration },
       { key: "correction", label: "Correction", render: (row) => <Badge value={row.correctionRequest?.status || "none"} /> },
       {
         key: "actions",
         label: "Actions",
         render: (row) => (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-max flex-nowrap items-center gap-2">
             <Button
               icon={Check}
+              size="sm"
               variant="secondary"
               disabled={row.correctionRequest?.status !== "pending"}
               onClick={() => setConfirm({ action: "approve", row })}
@@ -60,6 +95,7 @@ export default function Attendance() {
             </Button>
             <Button
               icon={X}
+              size="sm"
               variant="danger"
               disabled={row.correctionRequest?.status !== "pending"}
               onClick={() => setConfirm({ action: "reject", row })}
@@ -75,7 +111,23 @@ export default function Attendance() {
 
   function setFilter(name, value) {
     setPage(1);
+    if (name === "from" || name === "to") setPeriod("custom");
     setFilters((current) => ({ ...current, [name]: value || undefined }));
+  }
+
+  function setPeriodFilter(value) {
+    setPage(1);
+    setPeriod(value);
+    if (value === "all") {
+      setFilters((current) => {
+        const otherFilters = { ...current };
+        delete otherFilters.from;
+        delete otherFilters.to;
+        return otherFilters;
+      });
+    } else if (value !== "custom") {
+      setFilters((current) => ({ ...current, ...currentPeriodRange(value) }));
+    }
   }
 
   async function confirmAction() {
@@ -90,9 +142,19 @@ export default function Attendance() {
 
   async function downloadReport() {
     const suffix = [filters.from, filters.to].filter(Boolean).join("_to_");
+    const generatedAt = new Date().toISOString().replaceAll(":", "-").replace(/\.\d{3}Z$/, "Z");
     await run(
-      () => downloadFromApi("/attendance/export", `attendance-report${suffix ? `-${suffix}` : ""}.xls`, exportParams),
+      () => downloadFromApi("/attendance/export", `attendance-report-current${suffix ? `-${suffix}` : ""}-${generatedAt}.xls`, exportParams),
       "Attendance report downloaded",
+    );
+  }
+
+  async function downloadPdfReport() {
+    const suffix = [filters.from, filters.to].filter(Boolean).join("_to_");
+    const generatedAt = new Date().toISOString().replaceAll(":", "-").replace(/\.\d{3}Z$/, "Z");
+    await run(
+      () => downloadFromApi("/attendance/export/pdf", `attendance-report-current${suffix ? `-${suffix}` : ""}-${generatedAt}.pdf`, exportParams),
+      "Attendance PDF downloaded",
     );
   }
 
@@ -100,13 +162,31 @@ export default function Attendance() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold tracking-normal text-slate-950 dark:text-white">Attendance Management</h1>
-        <Button icon={Download} variant="secondary" loading={actionLoading} loadingLabel="Downloading..." onClick={downloadReport}>
-          Download Excel
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button icon={Download} variant="secondary" loading={actionLoading} loadingLabel="Downloading..." onClick={downloadReport}>
+            Download Excel
+          </Button>
+          <Button icon={FileText} variant="secondary" loading={actionLoading} loadingLabel="Downloading..." onClick={downloadPdfReport}>
+            Download PDF
+          </Button>
+        </div>
       </div>
 
       <Card>
-        <CardBody className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <CardBody className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <Select
+            label="Period"
+            value={period}
+            options={[
+              { value: "all", label: "All time" },
+              { value: "day", label: "Day" },
+              { value: "week", label: "Week (Mon–Sun)" },
+              { value: "month", label: "Month" },
+              { value: "year", label: "Year" },
+              { value: "custom", label: "Custom dates" },
+            ]}
+            onChange={(event) => setPeriodFilter(event.target.value)}
+          />
           <Input label="From date" type="date" value={filters.from || ""} onChange={(event) => setFilter("from", event.target.value)} />
           <Input label="To date" type="date" value={filters.to || ""} onChange={(event) => setFilter("to", event.target.value)} />
           <Select

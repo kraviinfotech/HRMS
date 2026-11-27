@@ -9,14 +9,14 @@ export function Breadcrumbs() {
   if (segments.length === 0) return null;
 
   return (
-    <nav className="mb-5 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+    <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
       {segments.map((segment, index) => {
         const to = `/${segments.slice(0, index + 1).join("/")}`;
         const last = index === segments.length - 1;
         return (
           <span key={to} className="flex items-center gap-2">
-            {last ? <span className="font-medium text-slate-800 dark:text-slate-100">{humanize(segment)}</span> : <Link to={to}>{humanize(segment)}</Link>}
-            {!last ? <ChevronRight className="h-3 w-3" /> : null}
+            {last ? <span aria-current="page" className="font-semibold text-slate-800 dark:text-slate-100">{humanize(segment)}</span> : <Link className="page-accent-link transition" to={to}>{humanize(segment)}</Link>}
+            {!last ? <ChevronRight className="h-3 w-3 text-slate-300 dark:text-slate-600" /> : null}
           </span>
         );
       })}

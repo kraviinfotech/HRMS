@@ -9,17 +9,19 @@ export function useResource(endpoint, params = {}) {
   const paramsKey = JSON.stringify(params);
   const stableParams = useMemo(() => JSON.parse(paramsKey), [paramsKey]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const load = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) {
+      setLoading(true);
+      setError("");
+    }
     try {
       const response = await api.get(endpoint, { params: stableParams });
       setItems(unwrap(response) || []);
       setMeta(response.data.meta || null);
     } catch (requestError) {
-      setError(apiErrorMessage(requestError));
+      if (!quiet) setError(apiErrorMessage(requestError));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [endpoint, stableParams]);
 

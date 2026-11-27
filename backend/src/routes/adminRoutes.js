@@ -10,6 +10,8 @@ import {
   listSchema,
   notificationCreateSchema,
   settingsSchema,
+  shiftCreateSchema,
+  shiftUpdateSchema,
 } from "../validations/adminValidation.js";
 
 export const adminRoutes = Router();
@@ -26,7 +28,10 @@ adminRoutes.delete("/holidays/:id", requireAuth, requireRole("admin"), validate(
 
 adminRoutes.get("/settings", requireAuth, requireRole("admin"), admin.getSettings);
 adminRoutes.patch("/settings", requireAuth, requireRole("admin"), validate(settingsSchema), admin.updateSettings);
-adminRoutes.get("/audit-logs", requireAuth, requireRole("admin"), admin.listAuditLogs);
+adminRoutes.get("/shifts", requireAuth, requireRole("admin"), admin.listShifts);
+adminRoutes.post("/shifts", requireAuth, requireRole("admin"), validate(shiftCreateSchema), admin.createShift);
+adminRoutes.patch("/shifts/:id", requireAuth, requireRole("admin"), validate(shiftUpdateSchema), admin.updateShift);
+adminRoutes.delete("/shifts/:id", requireAuth, requireRole("admin"), validate(idParam), admin.deleteShift);
 adminRoutes.get("/reports", requireAuth, requireRole("admin"), admin.reports);
 adminRoutes.get("/birthdays", requireAuth, admin.birthdays);
 adminRoutes.post("/notifications", requireAuth, requireRole("admin"), validate(notificationCreateSchema), admin.createNotification);

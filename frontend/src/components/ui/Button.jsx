@@ -1,10 +1,10 @@
 import { Loader2 } from "lucide-react";
 
 const variants = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-300",
-  secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100",
-  danger: "bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300",
-  ghost: "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
+  primary: "page-primary-button text-white shadow-sm hover:-translate-y-0.5 hover:shadow-md",
+  secondary: "border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
+  danger: "bg-rose-600 text-white shadow-sm shadow-rose-900/10 hover:-translate-y-0.5 hover:bg-rose-700 disabled:bg-rose-300",
+  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
 };
 
 export function Button({
@@ -15,12 +15,13 @@ export function Button({
   className = "",
   icon: Icon,
   disabled,
+  size = "md",
   type = "button",
   ...props
 }) {
   return (
     <button
-      className={`focus-ring inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-70 ${variants[variant]} ${className}`}
+      className={`focus-ring inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition duration-150 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 ${size === "sm" ? "min-h-8 px-2.5 py-1 text-xs" : "min-h-10 px-4 py-2 text-sm"} ${variants[variant]} ${className}`}
       {...props}
       disabled={loading || disabled}
       type={type}

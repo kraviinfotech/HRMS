@@ -12,7 +12,7 @@ export const createPayrollDraftSchema = z.object({
   body: z.object({
     employee: objectId,
     month: z.string().regex(/^\d{4}-\d{2}$/),
-    salaryStructure: salaryStructureSchema,
+    salaryStructure: salaryStructureSchema.optional(),
     unpaidLeaveDays: z.coerce.number().nonnegative().optional(),
     effectiveDate: z.coerce.date().optional(),
   }),

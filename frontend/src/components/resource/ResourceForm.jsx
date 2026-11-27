@@ -53,7 +53,7 @@ export function ResourceForm({ fields, onSubmit, loading, submitLabel = "Save" }
         if (field.type === "checkbox") {
           return (
             <label key={field.name} className="mt-7 flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-              <input className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" type="checkbox" {...register(field.name)} />
+              <input className="page-accent-checkbox h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" type="checkbox" {...register(field.name)} />
               {field.label}
             </label>
           );

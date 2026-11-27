@@ -10,11 +10,15 @@ import { writeAudit } from "../services/auditService.js";
 import { sendCreated, sendSuccess } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { HttpError } from "../utils/httpError.js";
+import { notifyEmployee } from "../services/notificationService.js";
 
 function cleanEmployeePayload(payload) {
   return {
     ...payload,
     reportingManager: payload.reportingManager || undefined,
+    shift: payload.shift === "" ? null : payload.shift,
+    attendanceResetHours: payload.attendanceResetHours === "" ? null : payload.attendanceResetHours,
+    attendanceResetTime: payload.attendanceResetTime === "" ? null : payload.attendanceResetTime,
   };
 }
 
@@ -26,6 +30,7 @@ export const index = asyncHandler(async (req, res) => {
 export const create = asyncHandler(async (req, res) => {
   const employee = await createEmployee(cleanEmployeePayload(req.validated.body));
   await writeAudit({ req, action: "create_employee", entity: "Employee", entityId: employee._id });
+  await notifyEmployee(employee._id, { title: "Employee account created", message: "Your employee profile is ready. Please review your profile and assigned shift.", type: "profile", link: "/employee/profile" });
   sendCreated(res, employee, "Employee created and login password set");
 });
 
@@ -40,12 +45,14 @@ export const show = asyncHandler(async (req, res) => {
 export const update = asyncHandler(async (req, res) => {
   const employee = await updateEmployee(req.params.id, cleanEmployeePayload(req.validated.body));
   await writeAudit({ req, action: "update_employee", entity: "Employee", entityId: employee._id });
+  await notifyEmployee(employee._id, { title: "Employee profile updated", message: "Your profile or employment details were updated by admin.", type: "profile", link: "/employee/profile" });
   sendSuccess(res, employee, "Employee updated");
 });
 
 export const status = asyncHandler(async (req, res) => {
   const employee = await setEmployeeStatus(req.params.id, req.validated.body.status);
   await writeAudit({ req, action: `${req.validated.body.status}_employee`, entity: "Employee", entityId: employee._id });
+  if (req.validated.body.status === "active") await notifyEmployee(employee._id, { title: "Employee account reactivated", message: "Your employee account is active again.", type: "profile", link: "/employee/profile" });
   sendSuccess(res, employee, "Employee status updated");
 });
 

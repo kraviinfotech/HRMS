@@ -3,7 +3,6 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import { Announcement } from "../models/Announcement.js";
-import { AuditLog } from "../models/AuditLog.js";
 import { Holiday } from "../models/Holiday.js";
 import { Employee } from "../models/Employee.js";
 import { Payroll } from "../models/Payroll.js";
@@ -13,25 +12,21 @@ import { Ticket } from "../models/Ticket.js";
 import { Timesheet } from "../models/Timesheet.js";
 import { Leave } from "../models/Leave.js";
 import { Notification } from "../models/Notification.js";
+import { Shift } from "../models/Shift.js";
 import { getCompanySettings, updateCompanySettings } from "../services/settingsService.js";
 import { writeAudit } from "../services/auditService.js";
 import { getPagination, paginate } from "../utils/pagination.js";
 import { sendCreated, sendSuccess } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { assertOrThrow } from "../utils/httpError.js";
+import { notifyAllEmployees, notifyEmployeesWithShift } from "../services/notificationService.js";
 
 export const listAnnouncements = asyncHandler(async (req, res) => {
   const query = req.validated?.query || req.query;
-  const filters = {};
-  if (req.user.role === "employee") {
-    filters.audience = { $in: ["all", "employees"] };
-    filters.publishAt = { $lte: new Date() };
-    filters.$or = [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }];
-  }
   const { page, limit, skip } = getPagination(query);
   const result = await paginate(
-    Announcement.find(filters).sort({ publishAt: -1 }).skip(skip).limit(limit),
-    Announcement.countDocuments(filters),
+    Announcement.find({}).sort({ publishAt: -1 }).skip(skip).limit(limit),
+    Announcement.countDocuments({}),
     { page, limit },
   );
   sendSuccess(res, result.items, "Announcements loaded", 200, result.meta);
@@ -40,6 +35,7 @@ export const listAnnouncements = asyncHandler(async (req, res) => {
 export const createAnnouncement = asyncHandler(async (req, res) => {
   const announcement = await Announcement.create({ ...req.validated.body, createdBy: req.user._id });
   await writeAudit({ req, action: "create_announcement", entity: "Announcement", entityId: announcement._id });
+  await notifyAllEmployees({ title: "New company announcement", message: announcement.title, type: "announcement", link: "/employee" });
   sendCreated(res, announcement, "Announcement created");
 });
 
@@ -47,6 +43,7 @@ export const updateAnnouncement = asyncHandler(async (req, res) => {
   const announcement = await Announcement.findByIdAndUpdate(req.params.id, req.validated.body, { new: true, runValidators: true });
   assertOrThrow(announcement, 404, "Announcement not found");
   await writeAudit({ req, action: "update_announcement", entity: "Announcement", entityId: announcement._id });
+  await notifyAllEmployees({ title: "Company announcement updated", message: announcement.title, type: "announcement", link: "/employee" });
   sendSuccess(res, announcement, "Announcement updated");
 });
 
@@ -69,6 +66,7 @@ export const listHolidays = asyncHandler(async (req, res) => {
 export const createHoliday = asyncHandler(async (req, res) => {
   const holiday = await Holiday.create(req.validated.body);
   await writeAudit({ req, action: "create_holiday", entity: "Holiday", entityId: holiday._id });
+  if (holiday.active) await notifyAllEmployees({ title: "Company holiday added", message: `${holiday.name} — ${new Date(holiday.date).toLocaleDateString("en-IN")}`, type: "holiday", link: "/employee/holidays" });
   sendCreated(res, holiday, "Holiday created");
 });
 
@@ -76,6 +74,7 @@ export const updateHoliday = asyncHandler(async (req, res) => {
   const holiday = await Holiday.findByIdAndUpdate(req.params.id, req.validated.body, { new: true, runValidators: true });
   assertOrThrow(holiday, 404, "Holiday not found");
   await writeAudit({ req, action: "update_holiday", entity: "Holiday", entityId: holiday._id });
+  if (holiday.active) await notifyAllEmployees({ title: "Company holiday updated", message: `${holiday.name} — ${new Date(holiday.date).toLocaleDateString("en-IN")}`, type: "holiday", link: "/employee/holidays" });
   sendSuccess(res, holiday, "Holiday updated");
 });
 
@@ -93,17 +92,35 @@ export const getSettings = asyncHandler(async (_req, res) => {
 export const updateSettings = asyncHandler(async (req, res) => {
   const settings = await updateCompanySettings(req.validated.body);
   await writeAudit({ req, action: "update_settings", entity: "CompanySettings", entityId: settings._id });
+  await notifyAllEmployees({ title: "Company settings updated", message: "Your attendance or company settings have been updated by admin.", type: "settings", link: "/employee" });
   sendSuccess(res, settings, "Company settings updated");
 });
 
-export const listAuditLogs = asyncHandler(async (req, res) => {
-  const { page, limit, skip } = getPagination(req.query);
-  const result = await paginate(
-    AuditLog.find({}).populate("actor", "name email role").sort({ createdAt: -1 }).skip(skip).limit(limit),
-    AuditLog.countDocuments({}),
-    { page, limit },
-  );
-  sendSuccess(res, result.items, "Audit logs loaded", 200, result.meta);
+export const listShifts = asyncHandler(async (_req, res) => {
+  sendSuccess(res, await Shift.find({}).sort({ name: 1 }), "Shifts loaded");
+});
+
+export const createShift = asyncHandler(async (req, res) => {
+  const shift = await Shift.create(req.validated.body);
+  await writeAudit({ req, action: "create_shift", entity: "Shift", entityId: shift._id });
+  sendCreated(res, shift, "Shift created");
+});
+
+export const updateShift = asyncHandler(async (req, res) => {
+  const shift = await Shift.findByIdAndUpdate(req.params.id, req.validated.body, { new: true, runValidators: true });
+  assertOrThrow(shift, 404, "Shift not found");
+  await writeAudit({ req, action: "update_shift", entity: "Shift", entityId: shift._id });
+  await notifyEmployeesWithShift(shift._id, { title: "Your shift was updated", message: `${shift.name}: ${shift.startTime}–${shift.endTime}`, type: "shift", link: "/employee/attendance" });
+  sendSuccess(res, shift, "Shift updated");
+});
+
+export const deleteShift = asyncHandler(async (req, res) => {
+  const assigned = await Employee.exists({ shift: req.params.id });
+  assertOrThrow(!assigned, 409, "Reassign employees before deleting this shift");
+  const shift = await Shift.findByIdAndDelete(req.params.id);
+  assertOrThrow(shift, 404, "Shift not found");
+  await writeAudit({ req, action: "delete_shift", entity: "Shift", entityId: shift._id });
+  sendSuccess(res, null, "Shift deleted");
 });
 
 export const reports = asyncHandler(async (_req, res) => {
@@ -133,8 +150,9 @@ export const reports = asyncHandler(async (_req, res) => {
 });
 
 export const birthdays = asyncHandler(async (_req, res) => {
-  const employees = await Employee.find({ dateOfBirth: { $exists: true }, employmentStatus: "active" })
+  const employees = await Employee.find({ employmentStatus: "active" })
     .select("firstName lastName dateOfBirth department")
+    .sort({ firstName: 1, lastName: 1 })
     .limit(100);
   sendSuccess(res, employees, "Birthdays loaded");
 });

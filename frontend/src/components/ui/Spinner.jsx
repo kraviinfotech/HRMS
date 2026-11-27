@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
 
 export function Spinner() {
-  return <Loader2 className="h-6 w-6 animate-spin text-brand-600" aria-label="Loading" />;
+  return <div role="status" className="flex min-h-24 items-center justify-center gap-3 text-sm font-medium text-slate-500 dark:text-slate-400"><Loader2 className="page-accent-icon h-5 w-5 animate-spin" /><span>Loading</span></div>;
 }

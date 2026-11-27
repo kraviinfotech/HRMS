@@ -42,12 +42,12 @@ export function ToastProvider({ children }) {
           const Icon = icons[toast.type] || Info;
           const color =
             toast.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              ? "border-emerald-200 bg-white text-emerald-800 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300"
               : toast.type === "error"
-                ? "border-red-200 bg-red-50 text-red-800"
-                : "border-blue-200 bg-blue-50 text-blue-800";
+                ? "border-rose-200 bg-white text-rose-800 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300"
+                : "border-blue-200 bg-white text-blue-800 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300";
           return (
-            <div key={toast.id} className={`flex items-start gap-3 rounded-md border p-3 shadow-sm ${color}`}>
+            <div key={toast.id} className={`flex items-start gap-3 rounded-2xl border p-3.5 shadow-lg shadow-slate-950/10 ${color}`}>
               <Icon className="mt-0.5 h-4 w-4 shrink-0" />
               <p className="min-w-0 flex-1 text-sm">{toast.message}</p>
               <button className="focus-ring rounded p-1" type="button" onClick={() => remove(toast.id)} aria-label="Dismiss">

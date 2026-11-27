@@ -69,6 +69,7 @@ export async function listEmployees(query) {
   return paginate(
     Employee.find(filters)
       .populate("reportingManager", "firstName lastName employeeCode")
+      .populate("shift", "name startTime endTime graceMinutes weeklyOffs")
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit),
@@ -80,7 +81,8 @@ export async function listEmployees(query) {
 export async function getEmployeeById(id) {
   const employee = await Employee.findById(id)
     .populate("user", "email role status lastLoginAt")
-    .populate("reportingManager", "firstName lastName employeeCode");
+    .populate("reportingManager", "firstName lastName employeeCode")
+    .populate("shift", "name startTime endTime graceMinutes weeklyOffs");
   assertOrThrow(employee, 404, "Employee not found");
   return employee;
 }

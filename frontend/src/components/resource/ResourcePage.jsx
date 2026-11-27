@@ -43,7 +43,7 @@ export function ResourcePage({
               key: "actions",
               label: "Actions",
               render: (row) => (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex w-max flex-nowrap items-center gap-2">
                   {rowActions.map((action) => {
                     const Icon = action.icon;
                     return (
@@ -51,6 +51,8 @@ export function ResourcePage({
                         key={action.label}
                         variant={action.variant || "secondary"}
                         icon={Icon}
+                        size="sm"
+                        className="whitespace-nowrap"
                         disabled={action.disabled?.(row)}
                         onClick={() => setConfirm({ action, row })}
                       >
@@ -90,7 +92,10 @@ export function ResourcePage({
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold tracking-normal text-slate-950 dark:text-white">{title}</h1>
+        <div>
+          <p className="page-accent-text mb-1 text-[10px] font-bold uppercase tracking-[0.16em]">Workspace</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">{title}</h1>
+        </div>
         {fields.length ? (
           <Button icon={Plus} onClick={() => setModalOpen(true)}>
             {createLabel}

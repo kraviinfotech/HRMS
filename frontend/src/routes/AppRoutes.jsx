@@ -15,10 +15,7 @@ import Employees from "../pages/admin/Employees.jsx";
 import EmployeeDetails from "../pages/admin/EmployeeDetails.jsx";
 import AdminAttendance from "../pages/admin/Attendance.jsx";
 import AdminTimesheets from "../pages/admin/Timesheets.jsx";
-import AdminTasks from "../pages/admin/Tasks.jsx";
 import AdminLeaves from "../pages/admin/Leaves.jsx";
-import AdminPayroll from "../pages/admin/Payroll.jsx";
-import AdminTickets from "../pages/admin/Tickets.jsx";
 import AdminAnnouncements from "../pages/admin/Announcements.jsx";
 import Birthdays from "../pages/admin/Birthdays.jsx";
 import Holidays from "../pages/admin/Holidays.jsx";
@@ -26,21 +23,18 @@ import AdminDocuments from "../pages/admin/Documents.jsx";
 import Reports from "../pages/admin/Reports.jsx";
 import Settings from "../pages/admin/Settings.jsx";
 import AdminProfile from "../pages/admin/Profile.jsx";
-import AuditLogs from "../pages/admin/AuditLogs.jsx";
 import JoiningLetters from "../pages/admin/JoiningLetters.jsx";
+import Shifts from "../pages/admin/Shifts.jsx";
+import AdminSalary from "../pages/admin/Salary.jsx";
 import EmployeeDashboard from "../pages/employee/Dashboard.jsx";
 import EmployeeProfile from "../pages/employee/Profile.jsx";
 import EmployeeAttendance from "../pages/employee/Attendance.jsx";
 import EmployeeTimesheets from "../pages/employee/Timesheets.jsx";
-import EmployeeTasks from "../pages/employee/Tasks.jsx";
 import EmployeeLeave from "../pages/employee/Leave.jsx";
 import EmployeeSalary from "../pages/employee/Salary.jsx";
-import EmployeeTickets from "../pages/employee/Tickets.jsx";
 import EmployeeAnnouncements from "../pages/employee/Announcements.jsx";
 import Notifications from "../pages/employee/Notifications.jsx";
-import BirthdayCalendar from "../pages/employee/BirthdayCalendar.jsx";
 import EmployeeDocuments from "../pages/employee/Documents.jsx";
-import AccountSettings from "../pages/employee/AccountSettings.jsx";
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
@@ -66,12 +60,12 @@ export function AppRoutes() {
           <Route path="employees" element={<Employees />} />
           <Route path="employees/:id" element={<EmployeeDetails />} />
           <Route path="attendance" element={<AdminAttendance />} />
+          <Route path="shifts" element={<Shifts />} />
+          <Route path="salary" element={<AdminSalary />} />
           <Route path="timesheets" element={<AdminTimesheets />} />
-          <Route path="tasks" element={<AdminTasks />} />
           <Route path="leaves" element={<AdminLeaves />} />
-          <Route path="payroll" element={<AdminPayroll />} />
-          <Route path="tickets" element={<AdminTickets />} />
           <Route path="announcements" element={<AdminAnnouncements />} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="birthdays" element={<Birthdays />} />
           <Route path="holidays" element={<Holidays />} />
           <Route path="documents" element={<AdminDocuments />} />
@@ -79,7 +73,6 @@ export function AppRoutes() {
           <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
           <Route path="profile" element={<AdminProfile />} />
-          <Route path="audit-logs" element={<AuditLogs />} />
           <Route path="change-password" element={<ChangePassword />} />
         </Route>
       </Route>
@@ -90,15 +83,12 @@ export function AppRoutes() {
           <Route path="profile" element={<EmployeeProfile />} />
           <Route path="attendance" element={<EmployeeAttendance />} />
           <Route path="timesheets" element={<EmployeeTimesheets />} />
-          <Route path="tasks" element={<EmployeeTasks />} />
           <Route path="leave" element={<EmployeeLeave />} />
           <Route path="salary" element={<EmployeeSalary />} />
-          <Route path="tickets" element={<EmployeeTickets />} />
           <Route path="announcements" element={<EmployeeAnnouncements />} />
           <Route path="notifications" element={<Notifications />} />
-          <Route path="birthday-calendar" element={<BirthdayCalendar />} />
           <Route path="documents" element={<EmployeeDocuments />} />
-          <Route path="account-settings" element={<AccountSettings />} />
+          <Route path="documents/received" element={<EmployeeDocuments />} />
         </Route>
       </Route>
 

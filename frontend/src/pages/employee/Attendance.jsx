@@ -8,8 +8,8 @@ import { DataTable } from "../../components/ui/DataTable.jsx";
 import { Badge } from "../../components/ui/Badge.jsx";
 import { formatDate, formatDateTime, minutesToHours } from "../../utils/format.js";
 import { useResource } from "../../hooks/useResource.js";
+import { attendanceMetrics, attendanceTime } from "../../utils/attendance.js";
 
-const ACTIVE_ATTENDANCE_WINDOW_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_SHIFT_START = "09:00";
 const DEFAULT_SHIFT_END = "18:00";
 
@@ -43,12 +43,16 @@ function latestPunch(attendance) {
   return punches[punches.length - 1] || null;
 }
 
-function activeSession(attendance, nowMs = Date.now()) {
+function activeSession(attendance, resetPolicy, nowMs = Date.now()) {
+  if (["absent", "missing_checkout"].includes(attendance?.status)) return null;
   const punch = latestPunch(attendance);
   if (punch?.type !== "check_in" || !punch.at) return null;
 
   const startedAt = new Date(punch.at).getTime();
-  return nowMs - startedAt < ACTIVE_ATTENDANCE_WINDOW_MS ? punch : null;
+  const deadline = resetPolicy?.resetAt
+    ? new Date(resetPolicy.resetAt).getTime()
+    : startedAt + (Number(resetPolicy?.resetAfterHours) || 24) * 60 * 60 * 1000;
+  return nowMs < deadline ? punch : null;
 }
 
 function timeOnAttendanceDate(attendance, time) {
@@ -118,10 +122,15 @@ export default function EmployeeAttendance() {
   const [now, setNow] = useState(Date.now());
   const { items, loading, error, reload } = useResource("/attendance");
   const toast = useToast();
-  const currentSession = activeSession(today, now);
-  const workedMs = workedDurationMs(today, currentSession, now);
-  const scheduledShiftMs = shiftDurationMs(today);
-  const hasWorkedToday = Boolean(today);
+  const attendanceToday = today?.attendance ?? today;
+  const resetAfterHours = Number(today?.resetAfterHours) || 24;
+  const resetMode = today?.resetMode || "after_hours";
+  const resetAtTime = today?.resetAtTime;
+  const currentSession = activeSession(attendanceToday, today, now);
+  const currentSessionAt = currentSession?.at;
+  const workedMs = workedDurationMs(attendanceToday, currentSession, now);
+  const scheduledShiftMs = shiftDurationMs(attendanceToday);
+  const hasWorkedToday = Boolean(attendanceToday);
   const hasReachedShiftTime = scheduledShiftMs > 0 && workedMs >= scheduledShiftMs;
 
   async function loadToday() {
@@ -137,11 +146,11 @@ export default function EmployeeAttendance() {
   }, []);
 
   useEffect(() => {
-    if (!currentSession) return undefined;
+    if (!currentSessionAt) return undefined;
 
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [currentSession?.at]);
+  }, [currentSessionAt]);
 
   async function punch() {
     setBusy(true);
@@ -149,8 +158,8 @@ export default function EmployeeAttendance() {
       const location = await currentLocation();
       const checkingOut = Boolean(currentSession);
       const path = checkingOut ? "/attendance/check-out" : "/attendance/check-in";
-      const response = await api.post(path, { location });
-      setToday(unwrap(response));
+      await api.post(path, { location });
+      await loadToday();
       setNow(Date.now());
       toast.success(checkingOut ? "Checked out" : "Checked in");
       reload();
@@ -168,19 +177,24 @@ export default function EmployeeAttendance() {
         <CardHeader title="Today" />
         <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
-            <Badge value={today?.status || "absent"} />
-            <p className="text-sm text-slate-500">Shift: {today?.shiftStartTime || "-"} - {today?.shiftEndTime || "-"}</p>
-            <p className="text-sm text-slate-500">Duration: {minutesToHours(today?.durationMinutes)}</p>
-            <p className="text-sm text-slate-500">Check in: {formatDateTime(currentSession?.at || today?.checkInAt)}</p>
-            <p className="text-sm text-slate-500">Check out: {formatDateTime(today?.checkOutAt)}</p>
+            <Badge value={attendanceToday?.status || "absent"} />
+            <p className="text-sm text-slate-500">Shift: {attendanceToday?.shiftStartTime || "-"} - {attendanceToday?.shiftEndTime || "-"}</p>
+            <p className="text-sm text-slate-500">
+              Check-in reset: {resetMode === "at_time"
+                ? `${resetAtTime || "daily time not set"} daily${currentSession && today?.resetAt ? ` (next: ${formatDateTime(today.resetAt)})` : ""}`
+                : `after ${resetAfterHours} hours`}
+            </p>
+            <p className="text-sm text-slate-500">Duration: {minutesToHours(attendanceToday?.durationMinutes)}</p>
+            <p className="text-sm text-slate-500">First check-in: {formatDateTime(attendanceToday?.checkInAt)}</p>
+            <p className="text-sm text-slate-500">Check out: {formatDateTime(attendanceToday?.checkOutAt)}</p>
           </div>
           <div className="flex flex-col gap-3 sm:items-end">
             {hasWorkedToday && (
-              <div className="min-w-40 rounded-md border border-brand-100 bg-brand-50 px-4 py-3 text-right dark:border-brand-500/20 dark:bg-brand-500/10">
-                <p className="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-100">
+              <div className="page-accent-border page-accent-soft min-w-40 rounded-md border px-4 py-3 text-right">
+                <p className="page-accent-strong-text text-xs font-semibold uppercase tracking-wide">
                   {currentSession ? "Worked time" : "Paused time"}
                 </p>
-                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-brand-900 dark:text-white">
+                <p className="page-accent-strong-text mt-1 font-mono text-2xl font-semibold tabular-nums">
                   {durationClock(workedMs)}
                 </p>
                 {scheduledShiftMs > 0 && (
@@ -190,7 +204,7 @@ export default function EmployeeAttendance() {
                 )}
               </div>
             )}
-            <Button icon={currentSession ? LogOut : LogIn} variant={currentSession ? "secondary" : "primary"} loading={busy} onClick={punch}>
+            <Button icon={currentSession ? LogOut : LogIn} variant={currentSession ? "danger" : "primary"} loading={busy} onClick={punch}>
               {currentSession ? "Check out" : "Check in"}
             </Button>
           </div>
@@ -199,11 +213,15 @@ export default function EmployeeAttendance() {
       <DataTable
         columns={[
           { key: "date", label: "Date", render: (row) => formatDate(row.date) },
-          { key: "status", label: "Status", render: (row) => <Badge value={row.status} /> },
-          { key: "shift", label: "Shift", render: (row) => `${row.shiftStartTime || "-"} - ${row.shiftEndTime || "-"}` },
-          { key: "checkInAt", label: "Check in", render: (row) => formatDateTime(row.checkInAt) },
-          { key: "checkOutAt", label: "Check out", render: (row) => formatDateTime(row.checkOutAt) },
-          { key: "durationMinutes", label: "Duration", render: (row) => minutesToHours(row.durationMinutes) },
+          { key: "status", label: "Status", render: (row) => <Badge value={attendanceMetrics(row).status} /> },
+          { key: "shift", label: "Shift", render: (row) => attendanceMetrics(row).shift },
+          { key: "checkInAt", label: "In Time", render: (row) => attendanceTime(row.checkInAt) },
+          { key: "checkOutAt", label: "Out Time", render: (row) => attendanceTime(row.checkOutAt) },
+          { key: "lateBy", label: "Late By", render: (row) => attendanceMetrics(row).lateBy },
+          { key: "earlyBy", label: "Early By", render: (row) => attendanceMetrics(row).earlyBy },
+          { key: "overtime", label: "Total OT", render: (row) => attendanceMetrics(row).overtime },
+          { key: "durationMinutes", label: "Duration", render: (row) => attendanceMetrics(row).duration },
+          { key: "totalDuration", label: "T Duration", render: (row) => attendanceMetrics(row).totalDuration },
         ]}
         rows={items}
         loading={loading}

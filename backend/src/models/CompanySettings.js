@@ -21,6 +21,10 @@ const companySettingsSchema = new mongoose.Schema(
     authorizedSignaturePath: String,
     timezone: { type: String, default: "Asia/Kolkata" },
     payrollCutoffDay: { type: Number, min: 1, max: 31, default: 25 },
+    attendancePolicy: {
+      resetOpenCheckInHours: { type: Number, min: 1, max: 72, default: 24 },
+      overtimeMultiplier: { type: Number, min: 1, max: 5, default: 1.5 },
+    },
     leaveTypes: [
       {
         name: String,

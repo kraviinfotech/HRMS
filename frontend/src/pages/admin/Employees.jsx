@@ -3,10 +3,10 @@ import { Link } from "react-router-dom";
 import { Badge } from "../../components/ui/Badge.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { ResourcePage } from "../../components/resource/ResourcePage.jsx";
-import { formatDate } from "../../utils/format.js";
+import { formatDate, formatMoney } from "../../utils/format.js";
 import { downloadFromApi } from "../../utils/download.js";
 
-const fields = [
+const baseFields = [
   { name: "firstName", label: "First name", required: true },
   { name: "lastName", label: "Last name", required: true },
   { name: "email", label: "Email", type: "email", required: true },
@@ -29,11 +29,14 @@ const fields = [
   { name: "phone", label: "Phone" },
   { name: "department", label: "Department", required: true },
   { name: "designation", label: "Designation", required: true },
-  { name: "shiftStartTime", label: "Shift from", type: "time", required: true, defaultValue: "09:00" },
-  { name: "shiftEndTime", label: "Shift to", type: "time", required: true, defaultValue: "18:00" },
   { name: "joiningDate", label: "Joining date", type: "date", required: true },
   { name: "dateOfBirth", label: "Date of birth", type: "date" },
   { name: "address", label: "Address", type: "textarea" },
+  { name: "salaryStructure.basic", label: "Basic monthly salary (INR)", type: "number", min: 0.01, step: "0.01", required: true },
+  { name: "salaryStructure.hra", label: "HRA per month (INR)", type: "number", min: 0, step: "0.01", defaultValue: 0 },
+  { name: "salaryStructure.specialAllowance", label: "Special allowance per month (INR)", type: "number", min: 0, step: "0.01", defaultValue: 0 },
+  { name: "salaryStructure.reimbursements", label: "Monthly reimbursements (INR)", type: "number", min: 0, step: "0.01", defaultValue: 0 },
+  { name: "overtimeRatePerHour", label: "OT rate per hour (INR)", type: "number", min: 0, step: "0.01", required: true, defaultValue: 0 },
 ];
 
 export default function Employees() {
@@ -42,18 +45,19 @@ export default function Employees() {
       title="Employee Management"
       endpoint="/employees"
       createLabel="Add employee"
-      fields={fields}
+      fields={baseFields}
       columns={[
         { key: "employeeCode", label: "Employee ID" },
         {
           key: "name",
           label: "Name",
-          render: (row) => <Link className="font-medium text-brand-700" to={`/admin/employees/${row._id}`}>{`${row.firstName} ${row.lastName}`}</Link>,
+          render: (row) => <Link className="page-accent-link font-medium" to={`/admin/employees/${row._id}`}>{`${row.firstName} ${row.lastName}`}</Link>,
         },
         { key: "email", label: "Email" },
         { key: "department", label: "Department" },
         { key: "designation", label: "Designation" },
-        { key: "shift", label: "Shift", render: (row) => `${row.shiftStartTime || "09:00"} - ${row.shiftEndTime || "18:00"}` },
+        { key: "monthlySalary", label: "Monthly salary", render: (row) => formatMoney(Number(row.salaryStructure?.basic || 0) + Number(row.salaryStructure?.hra || 0) + Number(row.salaryStructure?.specialAllowance || 0) + Number(row.salaryStructure?.reimbursements || 0)) },
+        { key: "overtimeRatePerHour", label: "OT / hour", render: (row) => formatMoney(row.overtimeRatePerHour) },
         { key: "joiningDate", label: "Joined", render: (row) => formatDate(row.joiningDate) },
         { key: "employmentStatus", label: "Status", render: (row) => <Badge value={row.employmentStatus} /> },
       ]}
