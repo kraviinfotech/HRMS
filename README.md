@@ -106,13 +106,26 @@ EMAIL_FROM="Kravi HRMS <hrms@kraviinfotech.com>"
 
 If SMTP is not configured, the API logs that email delivery was skipped. Production activation and password recovery require working SMTP.
 
+## Azure Blob Document Storage
+
+Configure these values in `backend/.env`:
+
+```env
+AZURE_STORAGE_CONNECTION_STRING=your-azure-storage-connection-string
+AZURE_CONTAINER_NAME=hrms-documents
+```
+
+The backend creates the configured container if it does not exist. Keep the container private; employees download shared documents through the authenticated API, which checks their access before retrieving the blob. Document uploads are buffered in memory and written to Azure Blob Storage, not to the backend filesystem. The `MAX_UPLOAD_MB` setting limits the upload size.
+
+Documents uploaded before Azure Blob Storage was enabled remain local legacy records and must be uploaded again by an admin to be available from Azure.
+
 ## Core Workflows
 
 - Admin creates invited employee accounts.
 - Employee activates account with OTP and logs in.
 - Cookie sessions use HTTP-only cookies; the frontend does not store auth tokens in localStorage.
 - CSRF tokens are issued by `/api/auth/csrf` and sent in `x-csrf-token`.
-- Employees can check in/out, submit timesheets, apply leave, view salary records, download released payslips, upload permitted documents, and create tickets.
+- Employees can check in/out, submit timesheets, apply leave, view salary records, download released payslips, receive documents shared by admins, and create tickets.
 - Admins manage employees, attendance correction approvals, timesheet reviews, tasks, leaves, payroll drafts/finalization, tickets, announcements, holidays, documents, reports, settings, joining letters, and audit logs.
 
 ## Payroll Notes

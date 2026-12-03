@@ -1,18 +1,15 @@
-import fs from "node:fs";
 import mongoose from "mongoose";
+import { logger } from "../config/logger.js";
 import { Document } from "../models/Document.js";
 import { Employee } from "../models/Employee.js";
 import { User } from "../models/User.js";
 import { getPagination, paginate } from "../utils/pagination.js";
 import { sendCreated, sendSuccess } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { assertOrThrow, HttpError } from "../utils/httpError.js";
+import { assertOrThrow } from "../utils/httpError.js";
 import { writeAudit } from "../services/auditService.js";
-import { notifyAdmins, notifyEmployee } from "../services/notificationService.js";
-
-function canAccessEmployee(req, employeeId) {
-  return req.user.role === "admin" || req.user.employee?._id?.toString() === employeeId.toString();
-}
+import { notifyEmployee } from "../services/notificationService.js";
+import { deleteDocumentBlob, downloadDocumentBlob, uploadDocumentBlob } from "../services/documentStorageService.js";
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -24,12 +21,8 @@ export const index = asyncHandler(async (req, res) => {
   if (req.user.role === "employee") {
     filters.employee = req.user.employee._id;
     filters.visibility = "employee";
-    if (req.query.source === "received") {
-      const adminIds = await User.find({ role: "admin" }).distinct("_id");
-      filters.uploadedBy = { $in: adminIds };
-    } else {
-      filters.uploadedBy = req.user._id;
-    }
+    const adminIds = await User.find({ role: "admin" }).distinct("_id");
+    filters.uploadedBy = { $in: adminIds };
   } else {
     const employeeFilter = {};
     if (req.query.employee) employeeFilter.$eq = req.query.employee;
@@ -72,6 +65,7 @@ export const index = asyncHandler(async (req, res) => {
 });
 
 export const upload = asyncHandler(async (req, res) => {
+  assertOrThrow(req.user.role === "admin", 403, "Only admins can upload documents");
   assertOrThrow(req.file, 400, "Document file is required");
   const employeeIdentifier = req.params.employeeId.trim();
   const employeeQuery = mongoose.isValidObjectId(employeeIdentifier)
@@ -79,25 +73,37 @@ export const upload = asyncHandler(async (req, res) => {
     : { employeeCode: employeeIdentifier };
   const employee = await Employee.findOne(employeeQuery);
   assertOrThrow(employee, 404, "Employee not found");
-  assertOrThrow(canAccessEmployee(req, employee._id), 403, "You can only upload your own documents");
 
-  const document = await Document.create({
-    employee: employee._id,
-    uploadedBy: req.user._id,
-    type: req.body.type || "General",
-    originalName: req.file.originalname,
-    storedName: req.file.filename,
-    mimeType: req.file.mimetype,
-    size: req.file.size,
-    path: req.file.path,
-    visibility: req.body.visibility === "admin" && req.user.role === "admin" ? "admin" : "employee",
-  });
+  const blobName = await uploadDocumentBlob({ buffer: req.file.buffer, mimeType: req.file.mimetype });
+  let document;
+  try {
+    document = await Document.create({
+      employee: employee._id,
+      uploadedBy: req.user._id,
+      type: req.body.type || "General",
+      originalName: req.file.originalname,
+      blobName,
+      mimeType: req.file.mimetype,
+      size: req.file.size,
+      visibility: req.body.visibility === "admin" ? "admin" : "employee",
+    });
+  } catch (error) {
+    try {
+      await deleteDocumentBlob(blobName);
+    } catch (cleanupError) {
+      logger.error({ err: cleanupError, blobName }, "Could not remove orphaned Azure document blob");
+    }
+    throw error;
+  }
+
   await writeAudit({ req, action: "upload_document", entity: "Document", entityId: document._id });
-  const documentNotice = { title: "Document uploaded", message: `${req.user.name} uploaded ${document.originalName} (${document.type}).`, type: "document", link: req.user.role === "admin" ? "/admin/documents" : "/employee/documents" };
-  if (req.user.role === "admin") {
-    if (document.visibility === "employee") await notifyEmployee(employee._id, { ...documentNotice, message: `Admin shared ${document.originalName} (${document.type}) with you.`, link: "/employee/documents/received" });
-  } else {
-    await notifyAdmins(documentNotice);
+  if (document.visibility === "employee") {
+    await notifyEmployee(employee._id, {
+      title: "Document uploaded",
+      message: `Admin shared ${document.originalName} (${document.type}) with you.`,
+      type: "document",
+      link: "/employee/documents",
+    });
   }
   sendCreated(res, document, "Document uploaded");
 });
@@ -108,8 +114,7 @@ export const download = asyncHandler(async (req, res) => {
   if (req.user.role !== "admin") {
     assertOrThrow(document.visibility === "employee" && document.employee.toString() === req.user.employee._id.toString(), 403, "Document access denied");
   }
-  if (!fs.existsSync(document.path)) {
-    throw new HttpError(404, "Stored file is missing");
-  }
-  res.download(document.path, document.originalName);
+  assertOrThrow(document.blobName, 410, "This document predates Azure storage. Ask an admin to upload it again.");
+  const content = await downloadDocumentBlob(document.blobName);
+  res.type(document.mimeType).attachment(document.originalName).send(content);
 });

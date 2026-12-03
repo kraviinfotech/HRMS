@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LogIn, LogOut } from "lucide-react";
 import { api, apiErrorMessage, unwrap } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
@@ -118,6 +118,8 @@ function durationClock(milliseconds) {
 
 export default function EmployeeAttendance() {
   const [today, setToday] = useState(null);
+  const [todayLoaded, setTodayLoaded] = useState(false);
+  const [todayError, setTodayError] = useState("");
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const { items, loading, error, reload } = useResource("/attendance");
@@ -133,17 +135,37 @@ export default function EmployeeAttendance() {
   const hasWorkedToday = Boolean(attendanceToday);
   const hasReachedShiftTime = scheduledShiftMs > 0 && workedMs >= scheduledShiftMs;
 
-  async function loadToday() {
+  const loadToday = useCallback(async () => {
     try {
       setToday(unwrap(await api.get("/attendance/today")));
-    } catch {
-      setToday(null);
+      setTodayError("");
+      setTodayLoaded(true);
+    } catch (requestError) {
+      setTodayError(apiErrorMessage(requestError));
     }
-  }
+  }, []);
 
   useEffect(() => {
     loadToday();
-  }, []);
+  }, [loadToday]);
+
+  useEffect(() => {
+    function refreshAttendance() {
+      if (document.visibilityState !== "visible") return;
+      void loadToday();
+      void reload({ quiet: true });
+    }
+
+    const interval = window.setInterval(refreshAttendance, 10000);
+    window.addEventListener("focus", refreshAttendance);
+    document.addEventListener("visibilitychange", refreshAttendance);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshAttendance);
+      document.removeEventListener("visibilitychange", refreshAttendance);
+    };
+  }, [loadToday, reload]);
 
   useEffect(() => {
     if (!currentSessionAt) return undefined;
@@ -165,6 +187,7 @@ export default function EmployeeAttendance() {
       reload();
     } catch (requestError) {
       toast.error(apiErrorMessage(requestError));
+      await loadToday();
     } finally {
       setBusy(false);
     }
@@ -177,6 +200,7 @@ export default function EmployeeAttendance() {
         <CardHeader title="Today" />
         <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
+            {todayError && <p role="alert" className="text-sm text-rose-600">{`Attendance status could not be refreshed: ${todayError}`}</p>}
             <Badge value={attendanceToday?.status || "absent"} />
             <p className="text-sm text-slate-500">Shift: {attendanceToday?.shiftStartTime || "-"} - {attendanceToday?.shiftEndTime || "-"}</p>
             <p className="text-sm text-slate-500">
@@ -204,7 +228,13 @@ export default function EmployeeAttendance() {
                 )}
               </div>
             )}
-            <Button icon={currentSession ? LogOut : LogIn} variant={currentSession ? "danger" : "primary"} loading={busy} onClick={punch}>
+            <Button
+              icon={currentSession ? LogOut : LogIn}
+              variant={currentSession ? "danger" : "primary"}
+              loading={busy}
+              disabled={!todayLoaded || Boolean(todayError)}
+              onClick={punch}
+            >
               {currentSession ? "Check out" : "Check in"}
             </Button>
           </div>

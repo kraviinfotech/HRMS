@@ -58,7 +58,7 @@ export default function Documents() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-semibold">Document Management</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Employee uploads appear here automatically, including documents shared with the employee.</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Upload and share documents with employees. Previously uploaded documents remain available here.</p>
       </div>
       <Card>
         <CardHeader title="Upload Document" />
