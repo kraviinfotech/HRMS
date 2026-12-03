@@ -23,15 +23,12 @@ import AdminDocuments from "../pages/admin/Documents.jsx";
 import Reports from "../pages/admin/Reports.jsx";
 import Settings from "../pages/admin/Settings.jsx";
 import AdminProfile from "../pages/admin/Profile.jsx";
-import JoiningLetters from "../pages/admin/JoiningLetters.jsx";
 import Shifts from "../pages/admin/Shifts.jsx";
-import AdminSalary from "../pages/admin/Salary.jsx";
 import EmployeeDashboard from "../pages/employee/Dashboard.jsx";
 import EmployeeProfile from "../pages/employee/Profile.jsx";
 import EmployeeAttendance from "../pages/employee/Attendance.jsx";
 import EmployeeTimesheets from "../pages/employee/Timesheets.jsx";
 import EmployeeLeave from "../pages/employee/Leave.jsx";
-import EmployeeSalary from "../pages/employee/Salary.jsx";
 import EmployeeAnnouncements from "../pages/employee/Announcements.jsx";
 import Notifications from "../pages/employee/Notifications.jsx";
 import EmployeeDocuments from "../pages/employee/Documents.jsx";
@@ -61,7 +58,6 @@ export function AppRoutes() {
           <Route path="employees/:id" element={<EmployeeDetails />} />
           <Route path="attendance" element={<AdminAttendance />} />
           <Route path="shifts" element={<Shifts />} />
-          <Route path="salary" element={<AdminSalary />} />
           <Route path="timesheets" element={<AdminTimesheets />} />
           <Route path="leaves" element={<AdminLeaves />} />
           <Route path="announcements" element={<AdminAnnouncements />} />
@@ -69,7 +65,6 @@ export function AppRoutes() {
           <Route path="birthdays" element={<Birthdays />} />
           <Route path="holidays" element={<Holidays />} />
           <Route path="documents" element={<AdminDocuments />} />
-          <Route path="joining-letters" element={<JoiningLetters />} />
           <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
           <Route path="profile" element={<AdminProfile />} />
@@ -84,7 +79,6 @@ export function AppRoutes() {
           <Route path="attendance" element={<EmployeeAttendance />} />
           <Route path="timesheets" element={<EmployeeTimesheets />} />
           <Route path="leave" element={<EmployeeLeave />} />
-          <Route path="salary" element={<EmployeeSalary />} />
           <Route path="announcements" element={<EmployeeAnnouncements />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="documents" element={<EmployeeDocuments />} />

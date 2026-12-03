@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Download, FileText, X } from "lucide-react";
 import { api } from "../../api/client.js";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog.jsx";
@@ -157,6 +157,22 @@ export default function Attendance() {
       "Attendance PDF downloaded",
     );
   }
+
+  useEffect(() => {
+    function refreshAttendance() {
+      if (document.visibilityState === "visible") void reload({ quiet: true });
+    }
+
+    const interval = window.setInterval(refreshAttendance, 15000);
+    window.addEventListener("focus", refreshAttendance);
+    document.addEventListener("visibilitychange", refreshAttendance);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshAttendance);
+      document.removeEventListener("visibilitychange", refreshAttendance);
+    };
+  }, [reload]);
 
   return (
     <div className="space-y-5">
