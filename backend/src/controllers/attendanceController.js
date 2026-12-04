@@ -55,12 +55,12 @@ export const index = asyncHandler(async (req, res) => {
 
 export const exportReport = asyncHandler(async (req, res) => {
   const attendances = await listAttendanceForReport({ query: req.validated.query, user: req.user });
-  const workbook = buildAttendanceReportWorkbook(buildAttendanceReportRows(attendances));
+  const workbook = await buildAttendanceReportWorkbook(buildAttendanceReportRows(attendances));
 
-  res.header("Content-Type", "application/vnd.ms-excel; charset=utf-8");
   res.header("Cache-Control", "no-store, no-cache, must-revalidate, private");
   res.header("Pragma", "no-cache");
-  res.attachment("attendance-report-current.xls");
+  res.attachment("attendance-report-current.xlsx");
+  res.header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.send(workbook);
 });
 

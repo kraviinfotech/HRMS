@@ -2,7 +2,8 @@ import { Timesheet } from "../models/Timesheet.js";
 import { assertOrThrow } from "../utils/httpError.js";
 import { startOfLocalDay } from "../utils/dates.js";
 import { getPagination, paginate } from "../utils/pagination.js";
-import { ensureEmployeeForUser } from "./employeeService.js";
+import { buildTextSearchFilter } from "../utils/search.js";
+import { ensureEmployeeForUser, findEmployeeIdsBySearch } from "./employeeService.js";
 
 function hasOverlap(entries = []) {
   const ranges = entries
@@ -79,8 +80,21 @@ export async function listTimesheets({ user, query }) {
     filters.employee = user.employee._id;
   }
 
+  if (query.search?.trim()) {
+    const employeeIds = user.role === "admin" ? await findEmployeeIdsBySearch(query.search) : [];
+    const textFilter = buildTextSearchFilter(query.search, ["status", "entries.description"]);
+    filters.$or = [
+      ...(user.role === "admin" ? [{ employee: { $in: employeeIds } }] : []),
+      textFilter,
+    ];
+  }
+
   return paginate(
-    Timesheet.find(filters).populate("employee", "firstName lastName employeeCode department").sort({ date: -1 }).skip(skip).limit(limit),
+    Timesheet.find(filters)
+      .populate("employee", "firstName lastName employeeCode department")
+      .sort({ date: -1 })
+      .skip(skip)
+      .limit(limit),
     Timesheet.countDocuments(filters),
     { page, limit },
   );

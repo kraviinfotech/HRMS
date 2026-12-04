@@ -2,7 +2,6 @@ import { z } from "zod";
 import { objectId, paginationQuery } from "./commonValidation.js";
 
 const entrySchema = z.object({
-  task: objectId.optional().or(z.literal("")),
   description: z.string().min(2).max(500),
   startAt: z.coerce.date().optional(),
   endAt: z.coerce.date().optional(),

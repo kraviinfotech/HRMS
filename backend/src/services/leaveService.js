@@ -1,7 +1,8 @@
 import { Leave } from "../models/Leave.js";
 import { assertOrThrow } from "../utils/httpError.js";
 import { getPagination, paginate } from "../utils/pagination.js";
-import { ensureEmployeeForUser } from "./employeeService.js";
+import { buildTextSearchFilter } from "../utils/search.js";
+import { ensureEmployeeForUser, findEmployeeIdsBySearch } from "./employeeService.js";
 
 export function calculateLeaveDays(startDate, endDate, halfDay = false) {
   if (halfDay) return 0.5;
@@ -71,6 +72,15 @@ export async function listLeaves({ user, query }) {
   if (user.role === "employee") filters.employee = user.employee._id;
   if (user.role === "admin" && query.employee) filters.employee = query.employee;
   if (query.status) filters.status = query.status;
+
+  if (query.search?.trim()) {
+    const employeeIds = user.role === "admin" ? await findEmployeeIdsBySearch(query.search) : [];
+    const textFilter = buildTextSearchFilter(query.search, ["type", "reason", "status", "reviewNote"]);
+    filters.$or = [
+      ...(user.role === "admin" ? [{ employee: { $in: employeeIds } }] : []),
+      textFilter,
+    ];
+  }
 
   return paginate(
     Leave.find(filters).populate("employee", "firstName lastName employeeCode department").sort({ createdAt: -1 }).skip(skip).limit(limit),

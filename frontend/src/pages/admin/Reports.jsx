@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { api, apiErrorMessage, unwrap } from "../../api/client.js";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card.jsx";
 import { Spinner } from "../../components/ui/Spinner.jsx";
-import { formatMoney, humanize } from "../../utils/format.js";
+import { humanize } from "../../utils/format.js";
 
 export default function Reports() {
   const [data, setData] = useState(null);
@@ -49,18 +49,6 @@ export default function Reports() {
               <Bar dataKey="value" fill="#2563eb" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
-        </CardBody>
-      </Card>
-      <Card>
-        <CardHeader title="Payroll Summary" />
-        <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {data.payroll.map((row) => (
-            <div key={row._id} className="rounded-md border border-slate-200 p-4 dark:border-slate-800">
-              <p className="text-sm text-slate-500">{humanize(row._id)}</p>
-              <p className="mt-2 text-lg font-semibold">{formatMoney(row.total)}</p>
-              <p className="text-xs text-slate-500">{row.count} records</p>
-            </div>
-          ))}
         </CardBody>
       </Card>
     </div>

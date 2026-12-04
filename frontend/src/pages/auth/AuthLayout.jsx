@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { createElement } from "react";
-import { CalendarCheck2, CircleDollarSign, ShieldCheck, Users } from "lucide-react";
+import { CalendarCheck2, ShieldCheck, Users } from "lucide-react";
 import { useAppConfig } from "../../context/AppConfigContext.jsx";
 import { getPageTheme } from "../../utils/pageThemes.js";
 
@@ -23,12 +23,11 @@ export function AuthLayout({ title, children, footer }) {
         <div className="relative max-w-xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-semibold text-white/85"><ShieldCheck className="h-3.5 w-3.5" /> People operations, connected</span>
           <h1 className="mt-6 text-4xl font-bold leading-[1.12] tracking-tight xl:text-5xl">A clearer way to manage your workday.</h1>
-          <p className="mt-5 max-w-lg text-base leading-7 text-white/85">Attendance, payroll, leave, documents and team workflows in one secure workspace.</p>
-          <div className="mt-9 grid max-w-lg grid-cols-3 gap-3">
+          <p className="mt-5 max-w-lg text-base leading-7 text-white/85">Attendance, leave, documents and team workflows in one secure workspace.</p>
+          <div className="mt-9 grid max-w-lg grid-cols-2 gap-3">
             {[
               { label: "People", icon: Users },
               { label: "Attendance", icon: CalendarCheck2 },
-              { label: "Payroll", icon: CircleDollarSign },
             ].map(({ label, icon: Icon }) => <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-4 backdrop-blur">{createElement(Icon, { className: "h-5 w-5 text-white/85" })}<p className="mt-3 text-xs font-semibold text-white">{label}</p></div>)}
           </div>
         </div>

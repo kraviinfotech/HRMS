@@ -1,5 +1,5 @@
 import { createElement, useEffect, useState } from "react";
-import { Cake, CalendarClock, CheckCircle2, ClipboardList, Clock3, Megaphone, TicketCheck } from "lucide-react";
+import { Cake, CalendarClock, CheckCircle2, Clock3, Megaphone } from "lucide-react";
 import { api, apiErrorMessage, unwrap } from "../../api/client.js";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card.jsx";
 import { Spinner } from "../../components/ui/Spinner.jsx";
@@ -73,11 +73,14 @@ export default function EmployeeDashboard() {
   if (error) return <div className="text-sm text-red-600">{error}</div>;
   if (!data) return <Spinner />;
 
+  const attendanceStatus = data.attendance?.checkInAt
+    ? data.attendance.status || "present"
+    : data.attendance?.status === "on_leave"
+      ? "on_leave"
+      : "absent";
   const summaryCards = [
-    { label: "Today’s attendance", value: <Badge value={data.attendance?.status || "absent"} />, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" },
+    { label: "Today’s attendance", value: <Badge value={attendanceStatus} />, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" },
     { label: "Working hours", value: minutesToHours(data.attendance?.durationMinutes), icon: Clock3, tone: "bg-blue-50 text-blue-700 dark:bg-blue-400/10 dark:text-blue-300" },
-    { label: "Active tasks", value: data.tasks.length, icon: ClipboardList, tone: "bg-violet-50 text-violet-700 dark:bg-violet-400/10 dark:text-violet-300" },
-    { label: "Recent tickets", value: data.tickets.length, icon: TicketCheck, tone: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300" },
   ];
   const employeeBirthday = data.employee.dateOfBirth ? new Date(data.employee.dateOfBirth) : null;
   const birthdayIsToday = employeeBirthday && employeeBirthday.getUTCDate() === new Date().getDate() && employeeBirthday.getUTCMonth() === new Date().getMonth();
@@ -91,7 +94,7 @@ export default function EmployeeDashboard() {
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/75">Employee workspace</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight">Welcome, {data.employee.firstName}</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/80">Your work, attendance, leave and pay information in one place.</p>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-white/80">Your work, attendance and leave information in one place.</p>
           </div>
           <div className="flex items-center gap-2 text-sm font-medium text-white/80"><CalendarClock className="h-4 w-4" />{new Intl.DateTimeFormat("en-IN", { dateStyle: "full" }).format(new Date())}</div>
         </div>
@@ -170,7 +173,7 @@ export default function EmployeeDashboard() {
           </CardBody>
         )}
       </Card>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         {summaryCards.map(({ label, value, icon: Icon, tone }) => (
           <Card key={label} className="hover:border-slate-300 hover:shadow-md dark:hover:border-slate-700">
             <CardBody className="flex items-center justify-between gap-3">
@@ -185,22 +188,7 @@ export default function EmployeeDashboard() {
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Assigned tasks" description="Your current work and upcoming deadlines" />
-          <CardBody className="space-y-3">
-            {data.tasks.map((task) => (
-              <div key={task._id} className="flex items-center justify-between border-b border-slate-100 pb-3 last:border-0">
-                <div>
-                  <p className="font-medium">{task.title}</p>
-                  <p className="text-sm text-slate-500">{formatDate(task.deadline)}</p>
-                </div>
-                <Badge value={task.status} />
-              </div>
-            ))}
-            {data.tasks.length === 0 ? <p className="py-5 text-center text-sm text-slate-500">No active tasks assigned.</p> : null}
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader title="Leave and payroll" description="Recent leave requests and released payslips" />
+          <CardHeader title="Recent leave requests" description="Your latest leave activity" />
           <CardBody className="space-y-3">
             {data.leaves.map((leave) => (
               <div key={leave._id} className="flex items-center justify-between border-b border-slate-100 pb-3 last:border-0">
@@ -208,13 +196,22 @@ export default function EmployeeDashboard() {
                 <Badge value={leave.status} />
               </div>
             ))}
-            {data.payroll.map((payroll) => (
-              <div key={payroll._id} className="flex items-center justify-between border-b border-slate-100 pb-3 last:border-0">
-                <span>{payroll.month}</span>
-                <Badge value={payroll.status} />
+            {!data.leaves.length ? <p className="py-5 text-center text-sm text-slate-500">No recent leave activity.</p> : null}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="Upcoming holidays" description="Active holidays announced by your admin" />
+          <CardBody className="space-y-3">
+            {data.holidays.map((holiday) => (
+              <div key={holiday._id} className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3 last:border-0">
+                <div>
+                  <p className="font-medium text-slate-900 dark:text-white">{holiday.name}</p>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{formatDate(holiday.date)}</p>
+                </div>
+                <Badge value={holiday.type} />
               </div>
             ))}
-            {!data.leaves.length && !data.payroll.length ? <p className="py-5 text-center text-sm text-slate-500">No recent leave or payroll activity.</p> : null}
+            {!data.holidays.length ? <p className="py-5 text-center text-sm text-slate-500">No upcoming holidays announced.</p> : null}
           </CardBody>
         </Card>
       </div>

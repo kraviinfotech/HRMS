@@ -1,5 +1,5 @@
 import { createElement, useEffect, useState } from "react";
-import { BriefcaseBusiness, CalendarCheck2, CalendarClock, CircleHelp, ListTodo, Users } from "lucide-react";
+import { BriefcaseBusiness, CalendarClock, Users } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, apiErrorMessage, unwrap } from "../../api/client.js";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card.jsx";
@@ -23,9 +23,6 @@ export default function AdminDashboard() {
     { label: "Active employees", value: data.activeEmployees, icon: Users, tone: "bg-blue-50 text-blue-700 dark:bg-blue-400/10 dark:text-blue-300" },
     { label: "Pending timesheets", value: data.pendingTimesheets, icon: CalendarClock, tone: "bg-violet-50 text-violet-700 dark:bg-violet-400/10 dark:text-violet-300" },
     { label: "Pending leaves", value: data.pendingLeaves, icon: BriefcaseBusiness, tone: "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300" },
-    { label: "Open tickets", value: data.openTickets, icon: CircleHelp, tone: "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300" },
-    { label: "Open tasks", value: data.openTasks, icon: ListTodo, tone: "bg-cyan-50 text-cyan-700 dark:bg-cyan-400/10 dark:text-cyan-300" },
-    { label: "Payroll drafts", value: data.payrollDrafts, icon: CalendarCheck2, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" },
   ];
 
   const attendanceChart = Object.entries(data.attendance || {}).map(([name, value]) => ({ name, value }));
@@ -41,7 +38,7 @@ export default function AdminDashboard() {
         </div>
         <p className="mt-2 text-sm font-medium text-slate-500 dark:text-slate-400 sm:mt-0">{new Intl.DateTimeFormat("en-IN", { dateStyle: "full" }).format(new Date())}</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, tone }) => (
           <Card key={label} className="page-accent-card group hover:shadow-md dark:hover:border-slate-700">
             <CardBody className="flex items-center justify-between gap-3">

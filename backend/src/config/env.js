@@ -36,7 +36,6 @@ const envSchema = z.object({
   AZURE_STORAGE_CONNECTION_STRING: z.string().optional().default(""),
   AZURE_CONTAINER_NAME: z.string().optional().default(""),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(5),
-  PAYSLIP_DIR: z.string().default("storage/payslips"),
   RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().positive().default(15),
   RATE_LIMIT_MAX: z.coerce.number().positive().default(300),
   OTP_EXPIRY_MINUTES: z.coerce.number().positive().default(10),

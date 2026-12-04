@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "../../components/ui/Badge.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { ResourcePage } from "../../components/resource/ResourcePage.jsx";
-import { formatDate, formatMoney } from "../../utils/format.js";
+import { formatDate } from "../../utils/format.js";
 import { downloadFromApi } from "../../utils/download.js";
 
 const baseFields = [
@@ -32,11 +32,6 @@ const baseFields = [
   { name: "joiningDate", label: "Joining date", type: "date", required: true },
   { name: "dateOfBirth", label: "Date of birth", type: "date" },
   { name: "address", label: "Address", type: "textarea" },
-  { name: "salaryStructure.basic", label: "Basic monthly salary (INR)", type: "number", min: 0.01, step: "0.01", required: true },
-  { name: "salaryStructure.hra", label: "HRA per month (INR)", type: "number", min: 0, step: "0.01", defaultValue: 0 },
-  { name: "salaryStructure.specialAllowance", label: "Special allowance per month (INR)", type: "number", min: 0, step: "0.01", defaultValue: 0 },
-  { name: "salaryStructure.reimbursements", label: "Monthly reimbursements (INR)", type: "number", min: 0, step: "0.01", defaultValue: 0 },
-  { name: "overtimeRatePerHour", label: "OT rate per hour (INR)", type: "number", min: 0, step: "0.01", required: true, defaultValue: 0 },
 ];
 
 export default function Employees() {
@@ -56,8 +51,6 @@ export default function Employees() {
         { key: "email", label: "Email" },
         { key: "department", label: "Department" },
         { key: "designation", label: "Designation" },
-        { key: "monthlySalary", label: "Monthly salary", render: (row) => formatMoney(Number(row.salaryStructure?.basic || 0) + Number(row.salaryStructure?.hra || 0) + Number(row.salaryStructure?.specialAllowance || 0) + Number(row.salaryStructure?.reimbursements || 0)) },
-        { key: "overtimeRatePerHour", label: "OT / hour", render: (row) => formatMoney(row.overtimeRatePerHour) },
         { key: "joiningDate", label: "Joined", render: (row) => formatDate(row.joiningDate) },
         { key: "employmentStatus", label: "Status", render: (row) => <Badge value={row.employmentStatus} /> },
       ]}
@@ -92,7 +85,7 @@ export default function Employees() {
           method: "delete",
           path: (row) => `/employees/${row._id}`,
           confirmTitle: "Delete employee?",
-          confirmMessage: "This will permanently delete this employee, login account, attendance, leave, payroll, timesheet, task, ticket, document, session, notification, and OTP records. This cannot be undone.",
+          confirmMessage: "This will permanently delete this employee, login account, attendance, leave, payroll, timesheet, ticket, document, session, notification, and OTP records. This cannot be undone.",
           success: "Employee deleted",
         },
       ]}

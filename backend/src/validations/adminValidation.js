@@ -28,7 +28,6 @@ export const settingsSchema = z.object({
   body: z.object({
     companyName: z.string().min(1).max(160).optional(),
     timezone: z.string().min(1).max(100).optional(),
-    payrollCutoffDay: z.coerce.number().int().min(1).max(31).optional(),
     retentionPolicy: z.object({
       auditLogMonths: z.coerce.number().int().min(1).max(240).optional(),
       documentMonths: z.coerce.number().int().min(1).max(240).optional(),
@@ -36,7 +35,6 @@ export const settingsSchema = z.object({
     }).optional(),
     attendancePolicy: z.object({
       resetOpenCheckInHours: z.coerce.number().int().min(1).max(72).optional(),
-      overtimeMultiplier: z.coerce.number().min(1).max(5).optional(),
     }).optional(),
   }),
   params: z.object({}),

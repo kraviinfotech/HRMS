@@ -23,13 +23,6 @@ const employeeSchema = new mongoose.Schema(
     attendanceResetMode: { type: String, enum: ["after_hours", "at_time"], default: "after_hours" },
     attendanceResetHours: { type: Number, min: 1, max: 72, default: null },
     attendanceResetTime: { type: String, default: null },
-    salaryStructure: {
-      basic: { type: Number, min: 0, default: 0 },
-      hra: { type: Number, min: 0, default: 0 },
-      specialAllowance: { type: Number, min: 0, default: 0 },
-      reimbursements: { type: Number, min: 0, default: 0 },
-    },
-    overtimeRatePerHour: { type: Number, min: 0, default: null },
     shiftStartTime: { type: String, required: true, default: "09:00", trim: true },
     shiftEndTime: { type: String, required: true, default: "18:00", trim: true },
     reportingManager: { type: mongoose.Schema.Types.ObjectId, ref: "Employee" },

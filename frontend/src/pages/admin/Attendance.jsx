@@ -144,7 +144,7 @@ export default function Attendance() {
     const suffix = [filters.from, filters.to].filter(Boolean).join("_to_");
     const generatedAt = new Date().toISOString().replaceAll(":", "-").replace(/\.\d{3}Z$/, "Z");
     await run(
-      () => downloadFromApi("/attendance/export", `attendance-report-current${suffix ? `-${suffix}` : ""}-${generatedAt}.xls`, exportParams),
+      () => downloadFromApi("/attendance/export", `attendance-report-current${suffix ? `-${suffix}` : ""}-${generatedAt}.xlsx`, exportParams),
       "Attendance report downloaded",
     );
   }

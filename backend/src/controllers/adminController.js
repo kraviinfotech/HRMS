@@ -5,10 +5,7 @@ import PDFDocument from "pdfkit";
 import { Announcement } from "../models/Announcement.js";
 import { Holiday } from "../models/Holiday.js";
 import { Employee } from "../models/Employee.js";
-import { Payroll } from "../models/Payroll.js";
 import { Attendance } from "../models/Attendance.js";
-import { Task } from "../models/Task.js";
-import { Ticket } from "../models/Ticket.js";
 import { Timesheet } from "../models/Timesheet.js";
 import { Leave } from "../models/Leave.js";
 import { Notification } from "../models/Notification.js";
@@ -16,17 +13,21 @@ import { Shift } from "../models/Shift.js";
 import { getCompanySettings, updateCompanySettings } from "../services/settingsService.js";
 import { writeAudit } from "../services/auditService.js";
 import { getPagination, paginate } from "../utils/pagination.js";
+import { buildTextSearchFilter } from "../utils/search.js";
 import { sendCreated, sendSuccess } from "../utils/apiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { assertOrThrow } from "../utils/httpError.js";
+import { HttpError, assertOrThrow } from "../utils/httpError.js";
 import { notifyAllEmployees, notifyEmployeesWithShift } from "../services/notificationService.js";
 
 export const listAnnouncements = asyncHandler(async (req, res) => {
   const query = req.validated?.query || req.query;
   const { page, limit, skip } = getPagination(query);
+  const filters = {};
+  const searchFilter = buildTextSearchFilter(query.search, ["title", "body", "audience"]);
+  if (searchFilter) Object.assign(filters, searchFilter);
   const result = await paginate(
-    Announcement.find({}).sort({ publishAt: -1 }).skip(skip).limit(limit),
-    Announcement.countDocuments({}),
+    Announcement.find(filters).sort({ publishAt: -1 }).skip(skip).limit(limit),
+    Announcement.countDocuments(filters),
     { page, limit },
   );
   sendSuccess(res, result.items, "Announcements loaded", 200, result.meta);
@@ -56,22 +57,46 @@ export const deleteAnnouncement = asyncHandler(async (req, res) => {
 
 export const listHolidays = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
-  const result = await paginate(Holiday.find({}).sort({ date: 1 }).skip(skip).limit(limit), Holiday.countDocuments({}), {
+  const filters = {};
+  const searchFilter = buildTextSearchFilter(req.query.search, ["name", "type"]);
+  if (searchFilter) Object.assign(filters, searchFilter);
+  const result = await paginate(Holiday.find(filters).sort({ date: 1 }).skip(skip).limit(limit), Holiday.countDocuments(filters), {
     page,
     limit,
   });
   sendSuccess(res, result.items, "Holidays loaded", 200, result.meta);
 });
 
+async function ensureHolidayDateAvailable(date, excludedId) {
+  const filters = { date };
+  if (excludedId) filters._id = { $ne: excludedId };
+  assertOrThrow(!(await Holiday.exists(filters)), 409, "A holiday already exists on this date");
+}
+
+async function saveHoliday(action) {
+  try {
+    return await action();
+  } catch (error) {
+    if (error?.code === 11000) {
+      throw new HttpError(409, "A holiday already exists on this date");
+    }
+    throw error;
+  }
+}
+
 export const createHoliday = asyncHandler(async (req, res) => {
-  const holiday = await Holiday.create(req.validated.body);
+  const payload = req.validated.body;
+  await ensureHolidayDateAvailable(payload.date);
+  const holiday = await saveHoliday(() => Holiday.create(payload));
   await writeAudit({ req, action: "create_holiday", entity: "Holiday", entityId: holiday._id });
   if (holiday.active) await notifyAllEmployees({ title: "Company holiday added", message: `${holiday.name} — ${new Date(holiday.date).toLocaleDateString("en-IN")}`, type: "holiday", link: "/employee/holidays" });
   sendCreated(res, holiday, "Holiday created");
 });
 
 export const updateHoliday = asyncHandler(async (req, res) => {
-  const holiday = await Holiday.findByIdAndUpdate(req.params.id, req.validated.body, { new: true, runValidators: true });
+  const payload = req.validated.body;
+  if (payload.date) await ensureHolidayDateAvailable(payload.date, req.params.id);
+  const holiday = await saveHoliday(() => Holiday.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true }));
   assertOrThrow(holiday, 404, "Holiday not found");
   await writeAudit({ req, action: "update_holiday", entity: "Holiday", entityId: holiday._id });
   if (holiday.active) await notifyAllEmployees({ title: "Company holiday updated", message: `${holiday.name} — ${new Date(holiday.date).toLocaleDateString("en-IN")}`, type: "holiday", link: "/employee/holidays" });
@@ -96,8 +121,11 @@ export const updateSettings = asyncHandler(async (req, res) => {
   sendSuccess(res, settings, "Company settings updated");
 });
 
-export const listShifts = asyncHandler(async (_req, res) => {
-  sendSuccess(res, await Shift.find({}).sort({ name: 1 }), "Shifts loaded");
+export const listShifts = asyncHandler(async (req, res) => {
+  const filters = {};
+  const searchFilter = buildTextSearchFilter(req.query.search, ["name", "startTime", "endTime"]);
+  if (searchFilter) Object.assign(filters, searchFilter);
+  sendSuccess(res, await Shift.find(filters).sort({ name: 1 }), "Shifts loaded");
 });
 
 export const createShift = asyncHandler(async (req, res) => {
@@ -124,14 +152,11 @@ export const deleteShift = asyncHandler(async (req, res) => {
 });
 
 export const reports = asyncHandler(async (_req, res) => {
-  const [employees, attendance, tasks, timesheets, leaves, tickets, payroll] = await Promise.all([
+  const [employees, attendance, timesheets, leaves] = await Promise.all([
     Employee.countDocuments({}),
     Attendance.countDocuments({}),
-    Task.countDocuments({}),
     Timesheet.countDocuments({}),
     Leave.countDocuments({}),
-    Ticket.countDocuments({}),
-    Payroll.aggregate([{ $group: { _id: "$status", total: { $sum: "$netPay" }, count: { $sum: 1 } } }]),
   ]);
 
   sendSuccess(
@@ -139,11 +164,8 @@ export const reports = asyncHandler(async (_req, res) => {
     {
       employees,
       attendance,
-      tasks,
       timesheets,
       leaves,
-      tickets,
-      payroll,
     },
     "Reports loaded",
   );
