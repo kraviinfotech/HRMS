@@ -162,7 +162,7 @@ npm test
 
 ## Production Checklist
 
-- For a Vercel frontend deployment, set the project Root Directory to `frontend`; `frontend/vercel.json` routes refreshed React pages back to the app.
+- For this Vercel deployment, set the project Root Directory to `frontend`; `frontend/vercel.json` proxies `/api/*` to the Render API and routes refreshed React pages back to the app.
 - If the frontend and backend are deployed on different origins, set the frontend build environment variable `VITE_API_BASE_URL` to the backend API URL including `/api` (for example, `https://api.example.com/api`). If a reverse proxy serves the API under the frontend origin at `/api`, leave it unset.
 - Set backend `CLIENT_ORIGIN` to the exact deployed frontend origin so credentialed API requests are allowed.
 - Set `NODE_ENV=production`.
