@@ -162,6 +162,8 @@ npm test
 
 ## Production Checklist
 
+- If the frontend and backend are deployed on different origins, set the frontend build environment variable `VITE_API_BASE_URL` to the backend API URL including `/api` (for example, `https://api.example.com/api`). If a reverse proxy serves the API under the frontend origin at `/api`, leave it unset.
+- Set backend `CLIENT_ORIGIN` to the exact deployed frontend origin so credentialed API requests are allowed.
 - Set `NODE_ENV=production`.
 - Set `USE_MEMORY_DB=false`.
 - Ensure `MONGODB_URI` includes the explicit production database name.
