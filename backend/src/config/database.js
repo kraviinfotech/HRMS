@@ -1,10 +1,25 @@
 import mongoose from "mongoose";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
+import {
+  NOTIFICATION_EXPIRY_INDEX_NAME,
+  NOTIFICATION_RETENTION_SECONDS,
+  Notification,
+} from "../models/Notification.js";
 
 const DEFAULT_DATABASE_NAME = "kravi_hrms";
 
 let memoryServer;
+
+export async function ensureNotificationExpiryIndex() {
+  await Notification.collection.createIndex(
+    { createdAt: 1 },
+    {
+      expireAfterSeconds: NOTIFICATION_RETENTION_SECONDS,
+      name: NOTIFICATION_EXPIRY_INDEX_NAME,
+    },
+  );
+}
 
 function withDefaultDatabaseName(uri) {
   const trimmedUri = uri.trim();
@@ -67,6 +82,7 @@ export async function connectDatabase(uri = env.MONGODB_URI) {
   await mongoose.connect(connectionUri, {
     autoIndex: !env.isProduction,
   });
+  if (env.isProduction) await ensureNotificationExpiryIndex();
   logger.info(`MongoDB connected: ${mongoose.connection.name}`);
 }
 

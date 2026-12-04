@@ -2,12 +2,6 @@ import { z } from "zod";
 import { objectId, paginationQuery, passwordSchema } from "./commonValidation.js";
 
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm time format");
-const salaryStructureSchema = z.object({
-  basic: z.coerce.number().positive(),
-  hra: z.coerce.number().nonnegative().optional(),
-  specialAllowance: z.coerce.number().nonnegative().optional(),
-  reimbursements: z.coerce.number().nonnegative().optional(),
-});
 
 const employeeBody = z.object({
   employeeCode: z.string().min(3).max(40).optional(),
@@ -21,8 +15,6 @@ const employeeBody = z.object({
   attendanceResetMode: z.enum(["after_hours", "at_time"]).optional(),
   attendanceResetHours: z.union([z.literal(""), z.coerce.number().int().min(1).max(72)]).optional(),
   attendanceResetTime: z.union([z.literal(""), timeSchema]).optional(),
-  salaryStructure: salaryStructureSchema.optional(),
-  overtimeRatePerHour: z.coerce.number().nonnegative(),
   shiftStartTime: timeSchema.default("09:00"),
   shiftEndTime: timeSchema.default("18:00"),
   reportingManager: objectId.optional().or(z.literal("")),
@@ -52,7 +44,6 @@ function validateAttendanceReset(body, context) {
 export const createEmployeeSchema = z.object({
   body: employeeBody.extend({
     password: passwordSchema,
-    salaryStructure: salaryStructureSchema,
   }).superRefine(validateAttendanceReset),
   params: z.object({}),
   query: z.object({}),

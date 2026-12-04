@@ -9,12 +9,15 @@ import { DataTable } from "../../components/ui/DataTable.jsx";
 import { Input } from "../../components/ui/Input.jsx";
 import { Textarea } from "../../components/ui/Textarea.jsx";
 import { Badge } from "../../components/ui/Badge.jsx";
+import { Modal } from "../../components/ui/Modal.jsx";
+import { TimesheetDetails } from "../../components/timesheets/TimesheetDetails.jsx";
 import { formatDate, minutesToHours } from "../../utils/format.js";
 
 export default function EmployeeTimesheets() {
   const { items, loading, error, reload } = useResource("/timesheets");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [selectedTimesheet, setSelectedTimesheet] = useState(null);
   const toast = useToast();
 
   async function save(event) {
@@ -68,7 +71,20 @@ export default function EmployeeTimesheets() {
       </Card>
       <DataTable
         columns={[
-          { key: "date", label: "Date", render: (row) => formatDate(row.date) },
+          {
+            key: "date",
+            label: "Date",
+            render: (row) => (
+              <button
+                type="button"
+                className="page-accent-link rounded-sm font-medium underline-offset-4 hover:underline focus-ring"
+                onClick={() => setSelectedTimesheet(row)}
+                aria-label={`View timesheet details for ${formatDate(row.date)}`}
+              >
+                {formatDate(row.date)}
+              </button>
+            ),
+          },
           { key: "totalMinutes", label: "Total", render: (row) => minutesToHours(row.totalMinutes) },
           { key: "status", label: "Status", render: (row) => <Badge value={row.status} /> },
           { key: "actions", label: "Actions", render: (row) => <Button icon={Send} variant="secondary" disabled={row.status === "submitted" || row.status === "approved"} loading={saving} onClick={() => submit(row)}>Submit</Button> },
@@ -77,6 +93,13 @@ export default function EmployeeTimesheets() {
         loading={loading}
         error={error}
       />
+      <Modal
+        open={Boolean(selectedTimesheet)}
+        title="Timesheet details"
+        onClose={() => setSelectedTimesheet(null)}
+      >
+        {selectedTimesheet ? <TimesheetDetails timesheet={selectedTimesheet} /> : null}
+      </Modal>
     </div>
   );
 }

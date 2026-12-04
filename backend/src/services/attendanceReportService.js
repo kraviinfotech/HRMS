@@ -1,5 +1,6 @@
 import { minutesBetween } from "../utils/dates.js";
 import { calculateOvertimeMinutes } from "../utils/attendanceCalculations.js";
+import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 
 const REPORT_TIME_ZONE = "Asia/Kolkata";
@@ -43,15 +44,6 @@ const timeFormatter = new Intl.DateTimeFormat("en-IN", {
   minute: "2-digit",
   timeZone: REPORT_TIME_ZONE,
 });
-
-function escapeXml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&apos;");
-}
 
 function humanize(value) {
   return String(value || "-")
@@ -154,38 +146,26 @@ export function buildAttendanceReportRows(attendances) {
   });
 }
 
-export function buildAttendanceReportWorkbook(rows) {
-  const headerCells = ATTENDANCE_REPORT_COLUMNS.map(
-    (column) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(column.label)}</Data></Cell>`,
-  ).join("");
-  const bodyRows = rows
-    .map((row) => {
-      const cells = ATTENDANCE_REPORT_COLUMNS.map(
-        (column) => `<Cell><Data ss:Type="String">${escapeXml(row[column.key])}</Data></Cell>`,
-      ).join("");
-      return `<Row>${cells}</Row>`;
-    })
-    .join("");
+export async function buildAttendanceReportWorkbook(rows) {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Attendance Report");
+  worksheet.columns = ATTENDANCE_REPORT_COLUMNS.map(({ key, label }) => ({ key, header: label }));
 
-  return `<?xml version="1.0"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
-  xmlns:o="urn:schemas-microsoft-com:office:office"
-  xmlns:x="urn:schemas-microsoft-com:office:excel"
-  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
-  <Styles>
-    <Style ss:ID="Header">
-      <Font ss:Bold="1" ss:Color="#FFFFFF"/>
-      <Interior ss:Color="#1D4ED8" ss:Pattern="Solid"/>
-    </Style>
-  </Styles>
-  <Worksheet ss:Name="Attendance Report">
-    <Table>
-      <Row>${headerCells}</Row>
-      ${bodyRows}
-    </Table>
-  </Worksheet>
-</Workbook>`;
+  const header = worksheet.getRow(1);
+  header.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  header.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF1D4ED8" },
+  };
+
+  rows.forEach((row) => {
+    worksheet.addRow(
+      Object.fromEntries(ATTENDANCE_REPORT_COLUMNS.map(({ key }) => [key, String(row[key] ?? "")])),
+    );
+  });
+
+  return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
 export function buildAttendanceReportPdf(rows) {

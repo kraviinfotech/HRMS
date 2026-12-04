@@ -4,7 +4,7 @@ import { api, apiErrorMessage, unwrap } from "../../api/client.js";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card.jsx";
 import { Badge } from "../../components/ui/Badge.jsx";
 import { Spinner } from "../../components/ui/Spinner.jsx";
-import { formatDate, formatMoney } from "../../utils/format.js";
+import { formatDate } from "../../utils/format.js";
 
 export default function EmployeeDetails() {
   const { id } = useParams();
@@ -26,8 +26,6 @@ export default function EmployeeDetails() {
     ["Phone", employee.phone],
     ["Department", employee.department],
     ["Designation", employee.designation],
-    ["Monthly salary", formatMoney(Number(employee.salaryStructure?.basic || 0) + Number(employee.salaryStructure?.hra || 0) + Number(employee.salaryStructure?.specialAllowance || 0) + Number(employee.salaryStructure?.reimbursements || 0))],
-    ["OT rate", `${formatMoney(employee.overtimeRatePerHour)} per hour`],
     ["Joining Date", formatDate(employee.joiningDate)],
     ["Date of Birth", formatDate(employee.dateOfBirth)],
     ["Reporting Manager", employee.reportingManager ? `${employee.reportingManager.firstName} ${employee.reportingManager.lastName}` : "-"],

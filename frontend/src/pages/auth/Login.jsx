@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
@@ -42,19 +42,7 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout
-      title="Sign in"
-      footer={
-        <div className="flex justify-between">
-          <Link className="page-accent-link" to="/forgot-password">
-            Forgot password
-          </Link>
-          <Link className="page-accent-link" to="/activate">
-            Activate account
-          </Link>
-        </div>
-      }
-    >
+    <AuthLayout title="Sign in">
       <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
         <FormError message={errors.root?.message} />
         <Input label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register("email")} />

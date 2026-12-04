@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Send } from "lucide-react";
-import { api, apiErrorMessage } from "../../api/client.js";
+import { api, apiErrorMessage, unwrap } from "../../api/client.js";
 import { useResource } from "../../hooks/useResource.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card.jsx";
 import { DataTable } from "../../components/ui/DataTable.jsx";
 import { Input } from "../../components/ui/Input.jsx";
-import { Select } from "../../components/ui/Select.jsx";
 import { downloadFromApi } from "../../utils/download.js";
 import { formatDateTime } from "../../utils/format.js";
 
@@ -19,6 +18,12 @@ export default function Documents() {
   const { items, meta, loading, error, reload } = useResource("/documents", documentParams);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [employeeQuery, setEmployeeQuery] = useState("");
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [employeeSuggestions, setEmployeeSuggestions] = useState([]);
+  const [employeeSearchLoading, setEmployeeSearchLoading] = useState(false);
+  const [employeeSearchError, setEmployeeSearchError] = useState("");
+  const employeeSearchRequestId = useRef(0);
   const toast = useToast();
 
   useEffect(() => {
@@ -35,17 +40,61 @@ export default function Documents() {
     };
   }, [reload]);
 
+  useEffect(() => {
+    const requestId = employeeSearchRequestId.current + 1;
+    employeeSearchRequestId.current = requestId;
+    const query = employeeQuery.trim();
+    if (selectedEmployee || query.length < 2) {
+      setEmployeeSuggestions([]);
+      setEmployeeSearchLoading(false);
+      setEmployeeSearchError("");
+      return undefined;
+    }
+
+    const timeoutId = window.setTimeout(async () => {
+      setEmployeeSearchLoading(true);
+      setEmployeeSearchError("");
+      try {
+        const response = await api.get("/employees", {
+          params: { search: query, page: 1, limit: 8 },
+        });
+        if (employeeSearchRequestId.current === requestId) {
+          setEmployeeSuggestions(unwrap(response) || []);
+        }
+      } catch (requestError) {
+        if (employeeSearchRequestId.current === requestId) {
+          setEmployeeSuggestions([]);
+          setEmployeeSearchError(apiErrorMessage(requestError));
+        }
+      } finally {
+        if (employeeSearchRequestId.current === requestId) setEmployeeSearchLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (employeeSearchRequestId.current === requestId) {
+        employeeSearchRequestId.current += 1;
+      }
+    };
+  }, [employeeQuery, selectedEmployee]);
+
   async function upload(event) {
     event.preventDefault();
     const formElement = event.currentTarget;
-    setSaving(true);
     setFormError("");
+    if (!selectedEmployee) {
+      setFormError("Choose an employee from the suggestions.");
+      return;
+    }
+    setSaving(true);
     try {
       const form = new FormData(formElement);
-      const employeeId = form.get("employeeId");
-      await api.post(`/documents/${employeeId}`, form, { headers: { "Content-Type": "multipart/form-data" } });
+      await api.post(`/documents/${selectedEmployee._id}`, form, { headers: { "Content-Type": "multipart/form-data" } });
       toast.success("Document uploaded");
       formElement.reset();
+      setEmployeeQuery("");
+      setSelectedEmployee(null);
       reload();
     } catch (requestError) {
       setFormError(apiErrorMessage(requestError));
@@ -64,12 +113,61 @@ export default function Documents() {
         <CardHeader title="Upload Document" />
         <CardBody>
           {formError ? <p className="mb-3 text-sm text-red-600">{formError}</p> : null}
-          <form className="grid gap-4 sm:grid-cols-4" onSubmit={upload}>
-            <Input label="Employee ID or employee code" name="employeeId" required />
+          <form className="grid gap-4 sm:grid-cols-3" onSubmit={upload}>
+            <div className="relative">
+              <Input
+                label="Send to employee"
+                value={employeeQuery}
+                placeholder="Search by name or employee code"
+                autoComplete="off"
+                required
+                error={employeeSearchError}
+                onChange={(event) => {
+                  setEmployeeQuery(event.target.value);
+                  setSelectedEmployee(null);
+                  setFormError("");
+                  setEmployeeSearchError("");
+                }}
+              />
+              {employeeQuery.trim().length >= 2 && !selectedEmployee && !employeeSearchError ? (
+                <div
+                  className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                  role="listbox"
+                  aria-label="Employee suggestions"
+                >
+                  {employeeSearchLoading ? (
+                    <p className="px-3 py-2 text-sm text-slate-500">Searching employees...</p>
+                  ) : employeeSuggestions.length ? (
+                    employeeSuggestions.map((employee) => (
+                      <button
+                        key={employee._id}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100 focus-ring dark:hover:bg-slate-800"
+                        onClick={() => {
+                          setSelectedEmployee(employee);
+                          setEmployeeQuery(`${employee.firstName} ${employee.lastName} (${employee.employeeCode})`);
+                          setEmployeeSuggestions([]);
+                        }}
+                      >
+                        <span className="block text-sm font-medium text-slate-900 dark:text-white">
+                          {employee.firstName} {employee.lastName}
+                        </span>
+                        <span className="block text-xs text-slate-500">
+                          {employee.employeeCode}{employee.department ? ` · ${employee.department}` : ""}
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="px-3 py-2 text-sm text-slate-500">No matching employees found.</p>
+                  )}
+                </div>
+              ) : null}
+            </div>
             <Input label="Document type" name="type" required />
-            <Select label="Visibility" name="visibility" options={[{ value: "employee", label: "Employee" }, { value: "admin", label: "Admin only" }]} />
             <Input label="File" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" required />
-            <div className="sm:col-span-4">
+            <div className="sm:col-span-3">
               <Button icon={Send} type="submit" loading={saving}>Send</Button>
             </div>
           </form>

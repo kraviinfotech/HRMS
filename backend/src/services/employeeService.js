@@ -6,12 +6,12 @@ import { Notification } from "../models/Notification.js";
 import { OtpToken } from "../models/OtpToken.js";
 import { Payroll } from "../models/Payroll.js";
 import { Session } from "../models/Session.js";
-import { Task } from "../models/Task.js";
 import { Ticket } from "../models/Ticket.js";
 import { Timesheet } from "../models/Timesheet.js";
 import { User } from "../models/User.js";
 import { HttpError, assertOrThrow } from "../utils/httpError.js";
 import { getPagination, paginate } from "../utils/pagination.js";
+import { buildTextSearchFilter } from "../utils/search.js";
 import { hashPassword } from "./authService.js";
 
 async function generateEmployeeCode() {
@@ -64,7 +64,8 @@ export async function listEmployees(query) {
 
   if (query.department) filters.department = query.department;
   if (query.employmentStatus) filters.employmentStatus = query.employmentStatus;
-  if (query.search) filters.$text = { $search: query.search };
+  const searchFilter = buildTextSearchFilter(query.search, ["firstName", "lastName", "employeeCode"]);
+  if (searchFilter) filters.$and = searchFilter.$and;
 
   return paginate(
     Employee.find(filters)
@@ -76,6 +77,12 @@ export async function listEmployees(query) {
     Employee.countDocuments(filters),
     { page, limit },
   );
+}
+
+export async function findEmployeeIdsBySearch(search) {
+  const searchFilter = buildTextSearchFilter(search, ["firstName", "lastName", "employeeCode"]);
+  if (!searchFilter) return [];
+  return Employee.distinct("_id", searchFilter);
 }
 
 export async function getEmployeeById(id) {
@@ -143,7 +150,6 @@ export async function deleteEmployeeCascade(id) {
     documents,
     leaves,
     payrolls,
-    tasks,
     tickets,
     timesheets,
     notifications,
@@ -156,7 +162,6 @@ export async function deleteEmployeeCascade(id) {
     }),
     Leave.deleteMany({ employee: employee._id }),
     Payroll.deleteMany({ employee: employee._id }),
-    Task.deleteMany({ assignee: employee._id }),
     Ticket.deleteMany({
       $or: [{ employee: employee._id }, ...(userId ? [{ createdBy: userId }] : [])],
     }),
@@ -170,7 +175,6 @@ export async function deleteEmployeeCascade(id) {
 
   if (userId) {
     await Promise.all([
-      Task.updateMany({ "comments.author": userId }, { $pull: { comments: { author: userId } } }),
       Ticket.updateMany(
         { $or: [{ assignee: userId }, { "comments.author": userId }, { "history.actor": userId }] },
         {
@@ -197,7 +201,6 @@ export async function deleteEmployeeCascade(id) {
     documents: deletedCount(documents),
     leaves: deletedCount(leaves),
     payrolls: deletedCount(payrolls),
-    tasks: deletedCount(tasks),
     tickets: deletedCount(tickets),
     timesheets: deletedCount(timesheets),
     notifications: deletedCount(notifications),

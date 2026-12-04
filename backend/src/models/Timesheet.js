@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 
 const entrySchema = new mongoose.Schema(
   {
-    task: { type: mongoose.Schema.Types.ObjectId, ref: "Task" },
     description: { type: String, required: true, trim: true },
     startAt: Date,
     endAt: Date,

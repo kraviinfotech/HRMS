@@ -10,10 +10,7 @@ import { assertOrThrow } from "../utils/httpError.js";
 import { writeAudit } from "../services/auditService.js";
 import { notifyEmployee } from "../services/notificationService.js";
 import { deleteDocumentBlob, downloadDocumentBlob, uploadDocumentBlob } from "../services/documentStorageService.js";
-
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+import { escapeRegex } from "../utils/search.js";
 
 export const index = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
@@ -85,7 +82,7 @@ export const upload = asyncHandler(async (req, res) => {
       blobName,
       mimeType: req.file.mimetype,
       size: req.file.size,
-      visibility: req.body.visibility === "admin" ? "admin" : "employee",
+      visibility: "employee",
     });
   } catch (error) {
     try {

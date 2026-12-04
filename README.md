@@ -125,12 +125,8 @@ Documents uploaded before Azure Blob Storage was enabled remain local legacy rec
 - Employee activates account with OTP and logs in.
 - Cookie sessions use HTTP-only cookies; the frontend does not store auth tokens in localStorage.
 - CSRF tokens are issued by `/api/auth/csrf` and sent in `x-csrf-token`.
-- Employees can check in/out, submit timesheets, apply leave, view salary records, download released payslips, receive documents shared by admins, and create tickets.
-- Admins manage employees, attendance correction approvals, timesheet reviews, tasks, leaves, payroll drafts/finalization, tickets, announcements, holidays, documents, reports, settings, joining letters, and audit logs.
-
-## Payroll Notes
-
-Indian payroll calculations are configurable in company settings. The included PF, ESI, Maharashtra PT, and TDS logic is an estimate-oriented rules engine with effective-date metadata. Verify current statutory applicability, employee eligibility, exemptions, salary structure, and rounding requirements with a qualified payroll professional before finalizing payroll.
+- Employees can check in/out, submit timesheets, apply leave, and download documents shared by admins.
+- Admins manage employees, attendance correction approvals, timesheet reviews, leaves, announcements, holidays, documents, reports, settings, joining letters, and audit logs.
 
 ## Quality Commands
 
@@ -176,7 +172,6 @@ npm test
 - Configure Brevo SMTP and verify sender/domain records.
 - Configure MongoDB backups, least-privilege database access, and retention policies.
 - Store uploads on managed private storage for production rather than local disk.
-- Review statutory payroll settings before locking payroll.
 
 ## Generated Package
 
