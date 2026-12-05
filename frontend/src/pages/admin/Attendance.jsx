@@ -159,16 +159,19 @@ export default function Attendance() {
   }
 
   useEffect(() => {
+    let lastRefreshAt = 0;
     function refreshAttendance() {
-      if (document.visibilityState === "visible") void reload({ quiet: true });
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastRefreshAt < 1000) return;
+      lastRefreshAt = now;
+      void reload({ quiet: true });
     }
 
-    const interval = window.setInterval(refreshAttendance, 15000);
     window.addEventListener("focus", refreshAttendance);
     document.addEventListener("visibilitychange", refreshAttendance);
 
     return () => {
-      window.clearInterval(interval);
       window.removeEventListener("focus", refreshAttendance);
       document.removeEventListener("visibilitychange", refreshAttendance);
     };

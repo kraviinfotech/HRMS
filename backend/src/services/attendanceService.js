@@ -1,5 +1,4 @@
 import { Attendance } from "../models/Attendance.js";
-import { Employee } from "../models/Employee.js";
 import { getCompanySettings } from "./settingsService.js";
 import { assertOrThrow } from "../utils/httpError.js";
 import { endOfLocalDay, minutesBetween, startOfLocalDay } from "../utils/dates.js";
@@ -112,6 +111,8 @@ async function expireStaleOpenAttendances(employeeId) {
   const settings = await getCompanySettings();
   const companyHours = Number(settings.attendancePolicy?.resetOpenCheckInHours) || 24;
   const filter = {
+    date: { $gte: startOfLocalDay(new Date(now.getTime() - MAX_ATTENDANCE_LOOKBACK_MS)) },
+    checkOutAt: null,
     "punches.type": "check_in",
   };
 
@@ -163,6 +164,7 @@ async function findOpenAttendance(employeeId, policy, now = new Date()) {
   const candidates = await Attendance.find({
     employee: employeeId,
     date: { $gte: startOfLocalDay(cutoff) },
+    checkOutAt: null,
     "punches.type": "check_in",
   }).sort({ checkInAt: -1 });
 
@@ -192,12 +194,9 @@ async function findResumableAttendance(employeeId, policy, now = new Date()) {
   return candidates.find((attendance) => canResumeAttendance(attendance, policy, now)) || null;
 }
 
-async function getAttendanceResetPolicy(employeeId) {
-  const [settings, employeeSettings] = await Promise.all([
-    getCompanySettings(),
-    Employee.findById(employeeId).select("attendanceResetMode attendanceResetHours attendanceResetTime").lean(),
-  ]);
-  return resetPolicy(employeeSettings, Number(settings.attendancePolicy?.resetOpenCheckInHours) || 24);
+async function getAttendanceResetPolicy(employee) {
+  const settings = await getCompanySettings();
+  return resetPolicy(employee, Number(settings.attendancePolicy?.resetOpenCheckInHours) || 24);
 }
 
 function attendanceFilters({ query, user }) {
@@ -222,7 +221,7 @@ function attendanceFilters({ query, user }) {
 export async function getTodayAttendance(user) {
   const employee = await ensureEmployeeForUser(user);
   await expireStaleOpenAttendances(employee._id);
-  const policy = await getAttendanceResetPolicy(employee._id);
+  const policy = await getAttendanceResetPolicy(employee);
   const openAttendance = await findOpenAttendance(employee._id, policy);
   const attendance = openAttendance || await Attendance.findOne({
     employee: employee._id,
@@ -251,7 +250,7 @@ export async function checkIn(user, location) {
   const employee = await ensureEmployeeForUser(user);
   await expireStaleOpenAttendances(employee._id);
   const now = new Date();
-  const policy = await getAttendanceResetPolicy(employee._id);
+  const policy = await getAttendanceResetPolicy(employee);
   const openAttendance = await findOpenAttendance(employee._id, policy, now);
   assertOrThrow(!openAttendance, 409, "You already have an active check-in. Please check out first.");
 
@@ -289,7 +288,7 @@ export async function checkOut(user, location) {
   const employee = await ensureEmployeeForUser(user);
   await expireStaleOpenAttendances(employee._id);
   const now = new Date();
-  const policy = await getAttendanceResetPolicy(employee._id);
+  const policy = await getAttendanceResetPolicy(employee);
   const attendance = await findOpenAttendance(employee._id, policy, now);
   assertOrThrow(attendance && openSessionStartedAt(attendance, policy, now), 409, "Check-in is required before check-out");
 
@@ -304,7 +303,6 @@ export async function checkOut(user, location) {
 }
 
 export async function listAttendance({ query, user }) {
-  await expireStaleOpenAttendances(user.role !== "admin" ? user.employee._id : undefined);
   const { page, limit, skip } = getPagination(query);
   const filters = attendanceFilters({ query, user });
 
@@ -321,7 +319,6 @@ export async function listAttendance({ query, user }) {
 }
 
 export async function listAttendanceForReport({ query, user }) {
-  await expireStaleOpenAttendances(user.role !== "admin" ? user.employee._id : undefined);
   return Attendance.find(attendanceFilters({ query, user }))
     .populate("employee", "firstName lastName employeeCode department email")
     .populate("shift", "name startTime endTime graceMinutes")

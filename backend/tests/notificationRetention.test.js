@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ensureNotificationExpiryIndex } from "../src/config/database.js";
+import { activeNotificationFilter } from "../src/controllers/notificationController.js";
 import {
   NOTIFICATION_EXPIRY_INDEX_NAME,
   NOTIFICATION_RETENTION_SECONDS,
@@ -36,5 +37,17 @@ describe("notification retention", () => {
         name: NOTIFICATION_EXPIRY_INDEX_NAME,
       },
     );
+  });
+
+  it("filters expired notifications from queries and unread counts", () => {
+    const filter = activeNotificationFilter("user-id", { unreadOnly: true });
+
+    expect(filter).toMatchObject({
+      user: "user-id",
+      readAt: null,
+      createdAt: { $gte: expect.any(Date) },
+    });
+    expect(Date.now() - filter.createdAt.$gte.getTime()).toBeGreaterThanOrEqual(NOTIFICATION_RETENTION_SECONDS * 1000 - 1000);
+    expect(Date.now() - filter.createdAt.$gte.getTime()).toBeLessThan(NOTIFICATION_RETENTION_SECONDS * 1000 + 1000);
   });
 });

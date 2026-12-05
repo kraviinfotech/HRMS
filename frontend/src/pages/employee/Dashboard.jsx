@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader } from "../../components/ui/Card.jsx";
 import { Spinner } from "../../components/ui/Spinner.jsx";
 import { Badge } from "../../components/ui/Badge.jsx";
 import { formatDate, minutesToHours } from "../../utils/format.js";
+import AttendanceTodayCard from "./AttendanceTodayCard.jsx";
 
 export default function EmployeeDashboard() {
   const [data, setData] = useState(null);
@@ -26,6 +27,7 @@ export default function EmployeeDashboard() {
       });
 
     let announcementsLoaded = false;
+    let lastAnnouncementRefreshAt = 0;
     const loadAnnouncements = async () => {
       try {
         const firstResponse = await api.get("/admin/announcements", { params: { page: 1, limit: 100 } });
@@ -55,16 +57,19 @@ export default function EmployeeDashboard() {
       }
     };
 
+    lastAnnouncementRefreshAt = Date.now();
     loadAnnouncements();
     const refreshAnnouncements = () => {
-      if (document.visibilityState === "visible") loadAnnouncements();
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastAnnouncementRefreshAt < 1000) return;
+      lastAnnouncementRefreshAt = now;
+      loadAnnouncements();
     };
-    const intervalId = window.setInterval(refreshAnnouncements, 15000);
     window.addEventListener("focus", refreshAnnouncements);
     document.addEventListener("visibilitychange", refreshAnnouncements);
     return () => {
       isMounted = false;
-      window.clearInterval(intervalId);
       window.removeEventListener("focus", refreshAnnouncements);
       document.removeEventListener("visibilitychange", refreshAnnouncements);
     };
@@ -84,6 +89,7 @@ export default function EmployeeDashboard() {
   ];
   const employeeBirthday = data.employee.dateOfBirth ? new Date(data.employee.dateOfBirth) : null;
   const birthdayIsToday = employeeBirthday && employeeBirthday.getUTCDate() === new Date().getDate() && employeeBirthday.getUTCMonth() === new Date().getMonth();
+  const updateAttendance = (attendance) => setData((current) => ({ ...current, attendance }));
 
   return (
     <div className="space-y-5">
@@ -99,6 +105,7 @@ export default function EmployeeDashboard() {
           <div className="flex items-center gap-2 text-sm font-medium text-white/80"><CalendarClock className="h-4 w-4" />{new Intl.DateTimeFormat("en-IN", { dateStyle: "full" }).format(new Date())}</div>
         </div>
       </section>
+      <AttendanceTodayCard onAttendanceChanged={updateAttendance} />
       {employeeBirthday ? (
         <Card className="page-accent-border">
           <CardBody className="flex items-center gap-4">

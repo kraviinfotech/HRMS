@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { useResource } from "../../hooks/useResource.js";
 import { api, apiErrorMessage } from "../../api/client.js";
@@ -8,7 +8,8 @@ import { DataTable } from "../../components/ui/DataTable.jsx";
 import { formatDateTime } from "../../utils/format.js";
 
 export default function Notifications() {
-  const { items, meta, loading, error, reload, setItems } = useResource("/notifications");
+  const [page, setPage] = useState(1);
+  const { items, meta, loading, error, reload, setItems } = useResource("/notifications", { page });
   const toast = useToast();
   const markedAllRead = useRef(false);
 
@@ -48,6 +49,7 @@ export default function Notifications() {
         ]}
         rows={items}
         meta={meta}
+        onPage={setPage}
         loading={loading}
         error={error}
       />

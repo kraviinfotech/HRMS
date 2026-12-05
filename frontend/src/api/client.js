@@ -12,6 +12,29 @@ export const api = axios.create({
   },
 });
 
+const pendingGetRequests = new Map();
+const axiosGet = api.get.bind(api);
+
+api.get = (url, config) => {
+  if (config?.signal) return axiosGet(url, config);
+
+  const key = JSON.stringify([
+    config?.baseURL || baseURL,
+    url,
+    config?.params || null,
+    config?.responseType || null,
+    config?.headers || null,
+  ]);
+  const pendingRequest = pendingGetRequests.get(key);
+  if (pendingRequest) return pendingRequest;
+
+  const request = axiosGet(url, config).finally(() => {
+    if (pendingGetRequests.get(key) === request) pendingGetRequests.delete(key);
+  });
+  pendingGetRequests.set(key, request);
+  return request;
+};
+
 const unsafeMethods = new Set(["post", "put", "patch", "delete"]);
 
 export async function refreshCsrf() {
@@ -55,6 +78,7 @@ export function setCsrfToken(token) {
 
 export function clearCsrfToken() {
   csrfToken = null;
+  pendingGetRequests.clear();
 }
 
 export function apiErrorMessage(error) {

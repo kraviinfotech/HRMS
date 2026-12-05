@@ -27,14 +27,17 @@ export default function Documents() {
   const toast = useToast();
 
   useEffect(() => {
+    let lastRefreshAt = 0;
     const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") reload({ quiet: true });
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastRefreshAt < 1000) return;
+      lastRefreshAt = now;
+      reload({ quiet: true });
     };
-    const intervalId = window.setInterval(refreshWhenVisible, 15000);
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
-      window.clearInterval(intervalId);
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };

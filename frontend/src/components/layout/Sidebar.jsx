@@ -50,7 +50,7 @@ export function Sidebar({ role, open, onClose }) {
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-30 w-[min(18rem,88vw)] border-r border-slate-800/80 bg-[#111a2e] text-white shadow-2xl shadow-slate-950/10 transition-transform duration-200 lg:static lg:w-72 lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-30 flex w-[min(18rem,88vw)] flex-col border-r border-slate-800/80 bg-[#111a2e] text-white shadow-2xl shadow-slate-950/10 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:self-start lg:translate-x-0 ${
         open ? "translate-x-0" : "-translate-x-full"
       }`}
     >
@@ -62,7 +62,7 @@ export function Sidebar({ role, open, onClose }) {
         </div>
       </div>
       <div className="px-5 pb-1 pt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Workspace</div>
-      <nav className="h-[calc(100vh-8.3rem)] overflow-y-auto px-3 pb-5 pt-2">
+      <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-5 pt-2">
         {items.map((item) => {
           const Icon = item.icon;
           return (

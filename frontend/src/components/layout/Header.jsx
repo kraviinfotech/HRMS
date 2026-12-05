@@ -19,7 +19,13 @@ export function Header({ onMenu }) {
     }
 
     let active = true;
-    const refreshUnreadStatus = async () => {
+    let lastRefreshAt = 0;
+    const refreshUnreadStatus = async (force = false) => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (!force && now - lastRefreshAt < 1000) return;
+      lastRefreshAt = now;
+
       try {
         const response = await api.get("/notifications/unread-count");
         if (active) setHasUnreadNotifications(Number(response.data?.data?.count || 0) > 0);
@@ -27,15 +33,20 @@ export function Header({ onMenu }) {
         // Keep the header usable if the notification service is temporarily unavailable.
       }
     };
+    const refreshAfterNotificationChange = () => refreshUnreadStatus(true);
+    const refreshOnFocus = () => refreshUnreadStatus();
+    const refreshOnVisibilityChange = () => refreshUnreadStatus();
 
     refreshUnreadStatus();
-    const intervalId = window.setInterval(refreshUnreadStatus, 10000);
-    window.addEventListener("notifications:changed", refreshUnreadStatus);
+    window.addEventListener("notifications:changed", refreshAfterNotificationChange);
+    window.addEventListener("focus", refreshOnFocus);
+    document.addEventListener("visibilitychange", refreshOnVisibilityChange);
 
     return () => {
       active = false;
-      window.clearInterval(intervalId);
-      window.removeEventListener("notifications:changed", refreshUnreadStatus);
+      window.removeEventListener("notifications:changed", refreshAfterNotificationChange);
+      window.removeEventListener("focus", refreshOnFocus);
+      document.removeEventListener("visibilitychange", refreshOnVisibilityChange);
     };
   }, [userId]);
 

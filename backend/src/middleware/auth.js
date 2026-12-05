@@ -4,6 +4,8 @@ import { env } from "../config/env.js";
 import { sha256 } from "../utils/token.js";
 import { HttpError } from "../utils/httpError.js";
 
+const SESSION_LAST_SEEN_WRITE_INTERVAL_MS = 60 * 1000;
+
 export async function attachSession(req, _res, next) {
   try {
     const rawSession = req.cookies?.[env.COOKIE_NAME];
@@ -27,8 +29,11 @@ export async function attachSession(req, _res, next) {
       return next();
     }
 
-    session.lastSeenAt = new Date();
-    await session.save();
+    const lastSeenAt = session.lastSeenAt instanceof Date ? session.lastSeenAt.getTime() : 0;
+    if (Date.now() - lastSeenAt >= SESSION_LAST_SEEN_WRITE_INTERVAL_MS) {
+      session.lastSeenAt = new Date();
+      await session.save();
+    }
     req.session = session;
     req.user = user;
     return next();
